@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="60mm" height="30mm" viewBox="0 0 60 30">
+  <!-- Двойная овальная рамка 60 x 30 мм, место по бокам (~7 мм) под свои украшения -->
+  <g fill="none" stroke="#2E5AA8" stroke-linejoin="round">
+    <ellipse cx="30" cy="15" rx="22.5" ry="12.5" stroke-width="1.0"/>   <!-- внешний овал, гладь 1 мм -->
+    <ellipse cx="30" cy="15" rx="20.9" ry="10.9" stroke-width="0.45"/>  <!-- средняя тонкая линия -->
+    <ellipse cx="30" cy="15" rx="19.6" ry="9.6"  stroke-width="0.8"/>   <!-- внутренний овал -->
+  </g>
+  <!-- Центр (примерно 34 x 14 мм) оставлен пустым под текст клиента -->
+</svg>
