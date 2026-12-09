@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Гипсокартон в 3D</title>
+<meta name="claude:search" content="Калькулятор гипсокартона с 3D-моделью комнаты: вводите размеры помещений, ставите окна, двери и стояк канализации кликом по стене и сразу видите, сколько нужно листов ГКЛ и ГКЛВ, профилей ПН и ПП и мешков Ротбанда. Модель показывает швы листов или металлический каркас, ниже смета с ценами в тенге. Похоже на планировщик ремонта и строительную смету.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday work tool for a renovation: precise like a builder's estimate, calm
+   IDEA a gypsum board on a galvanized frame: plaster-white field, steel profiles, green moisture-resistant boards, cart-blue actions
+   PICTURE the room in 3D, cut away toward the viewer, boards with seams or the bare frame, windows, door, sewage riser box
+   COLOUR gypsum white ground, graphite ink, cart blue #1f5fd6, GKLV green, heart red for the riser and selection
+   TYPE Bebas Neue Cyrillic for the figures + Onest for text
+   LAYOUT laptop: 3D view left with totals under it, controls column right, estimate below; phone: title, view, totals, controls, sticky totals bar */
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f1,#111315);--panel:light-dark(#fff,#1a1d21);--ink:light-dark(#15181c,#eceef1);--mute:light-dark(#5b626b,#9ba2ab);--line:light-dark(#deded7,#2d3238);--blue:light-dark(#1f5fd6,#6a9bf5);--green:light-dark(#2f7d56,#6cc195);--red:light-dark(#d93a28,#ff6a57);--view:light-dark(#e4e4de,#0b0d0f)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+@font-face{font-family:"Bebas Cyr";src:url(bebasneuecyrillic.ttf) format("truetype"),url(../bebasneuecyrillic.ttf) format("truetype");font-display:swap}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Onest,system-ui,sans-serif;overflow-x:clip}
+button{font-family:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.num{font-family:"Bebas Cyr","Bebas Neue",Oswald,Onest,sans-serif;font-weight:400;letter-spacing:.01em}
+.top{padding:20px max(3vw,16px) 14px;display:flex;flex-wrap:wrap;gap:12px 28px;align-items:end;justify-content:space-between}
+h1{font-weight:700;font-size:clamp(30px,3.6vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0;text-wrap:balance}
+.lead{margin:6px 0 0;color:var(--mute);max-width:62ch}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tab{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-weight:600;font-size:15px}
+.tab[aria-current=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tabs select{width:auto;border-radius:22px}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;padding:0 max(3vw,16px) 24px;align-items:start}
+.stage{display:grid;gap:12px}
+.view{position:relative;height:clamp(380px,62vh,760px);background:var(--view);border-radius:14px;overflow:hidden;touch-action:none}
+.view canvas{display:block;width:100%;height:100%}
+.view.placing canvas{cursor:crosshair}
+.tools{position:absolute;top:12px;left:12px;right:12px;display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;pointer-events:none}
+.tools>div{display:flex;gap:6px;flex-wrap:wrap;pointer-events:auto}
+.tb{min-height:40px;padding:0 14px;border-radius:10px;border:0;background:var(--panel);color:var(--ink);font-weight:600;font-size:14px;box-shadow:0 1px 2px rgb(0 0 0/.14);display:inline-flex;align-items:center;gap:7px}
+.tb[aria-pressed=true]{background:var(--blue);color:#fff}
+.dot{width:10px;height:10px;border-radius:3px;flex:none;display:inline-block}
+.d-window{background:#5aa9d6}.d-door{background:#9b6b47}.d-pipe{background:var(--red)}
+.hint{position:absolute;left:12px;bottom:12px;right:12px;font-size:13px;pointer-events:none}
+.hint span{background:color-mix(in srgb,var(--panel) 88%,transparent);color:var(--ink);padding:6px 10px;border-radius:8px;display:inline-block}
+#loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)}
+.scope{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:14px;color:var(--mute)}
+.scope button{min-height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--line);background:none;color:var(--ink);font-weight:600;font-size:14px}
+.scope button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.sum{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.cell{background:var(--panel);padding:12px 16px 14px}
+.cell .num{font-size:clamp(42px,4.4vw,62px);line-height:.95;display:block;margin-top:4px}
+.cell b{font-size:14px;display:flex;align-items:center;gap:7px}
+.cell small{color:var(--mute);font-size:13px;display:block;line-height:1.3}
+.cell.zero .num{opacity:.3}
+.cell.total{background:#1f5fd6;color:#fff;grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px}
+.cell.total .num{margin:0}
+@media(max-width:600px){.sum{grid-template-columns:repeat(2,minmax(0,1fr))}.cell:nth-child(5){grid-column:1/-1}}
+.cell.total small{color:rgb(255 255 255/.82)}
+.side{background:var(--panel);border-radius:14px;padding:2px 18px 18px;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;border:1px solid var(--line)}
+.grp{padding:14px 0;border-bottom:1px solid var(--line)}
+.grp:last-child{border-bottom:0}
+.gh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+h2{font-weight:700;font-size:17px;margin:0 0 10px}
+.gh h2{margin:0}
+.lnk{border:0;background:none;color:var(--blue);font-weight:600;font-size:14px;min-height:44px;padding:0 4px}
+.lnk:disabled{color:var(--mute);opacity:.5;cursor:default}
+.fld{display:grid;gap:4px;font-size:13px;color:var(--mute);margin-top:8px}
+input,select{font:16px Onest,system-ui,sans-serif;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%}
+.inp{position:relative}
+.inp input{padding-right:34px}
+.inp i{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-style:normal;color:var(--mute);font-size:14px;pointer-events:none}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.wrow{display:grid;grid-template-columns:22px 58px minmax(0,1fr);align-items:center;gap:8px;margin-top:6px}
+.wrow b{font-size:18px}
+.wrow span{color:var(--mute);font-size:14px;white-space:nowrap}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px}
+.seg button{min-height:38px;border:0;border-radius:7px;background:none;color:var(--ink);font-weight:500;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--panel);box-shadow:0 1px 3px rgb(0 0 0/.18);font-weight:700}
+.adds{display:flex;flex-wrap:wrap;gap:6px}
+.adds button,.btn{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:7px}
+.items{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px}
+.items button{width:100%;min-height:44px;text-align:left;border:1px solid transparent;border-radius:10px;background:none;color:var(--ink);display:flex;align-items:center;gap:10px;padding:0 10px;font-size:15px}
+.items button[aria-current=true]{border-color:var(--red);background:color-mix(in srgb,var(--red) 8%,transparent)}
+.items em{font-style:normal;color:var(--mute);margin-left:auto;white-space:nowrap;font-size:14px}
+.ed{background:var(--bg);border-radius:12px;padding:4px 12px 12px;margin-top:10px}
+.ed .btn{margin-top:10px;color:var(--red);background:var(--panel)}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px}
+.chk input{width:20px;height:20px;min-height:0;accent-color:#1f5fd6}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.spec{padding:12px max(3vw,16px) 48px;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:16px 32px;align-items:start}
+.spec h2{font-size:24px;letter-spacing:-.01em;margin:8px 0 12px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:600;color:var(--mute);font-size:13px;border-bottom:1px solid var(--line);padding:8px 6px}
+td{border-bottom:1px solid var(--line);padding:8px 6px;vertical-align:middle}
+.r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td small{display:block;color:var(--mute);font-size:13px;line-height:1.35}
+td input{width:104px;text-align:right;min-height:38px;padding:6px 8px}
+tfoot td{font-weight:700;border-bottom:0;font-size:17px}
+.extra td{color:var(--mute)}
+details{margin-top:18px;border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+details li{margin:6px 0;max-width:70ch}
+.bar{display:none}
+@media(max-width:1020px){.app{grid-template-columns:minmax(0,1fr)}.side{position:static;max-height:none}.spec{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){
+.view{height:56svh;min-height:340px}
+.tb{min-height:38px;padding:0 10px;font-size:13px}
+body{padding-bottom:64px}
+.bar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:5;gap:14px;align-items:center;justify-content:space-between;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);font-size:14px}
+.bar b{font-size:16px;white-space:nowrap}
+table{font-size:13px}
+th,td{padding:6px 4px}
+.stack thead{display:none}
+.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}
+.stack td{display:flex;justify-content:space-between;align-items:center;gap:12px;border:0;padding:3px 0;text-align:right}
+.stack td::before{content:attr(data-l);color:var(--mute);text-align:left}
+.stack td:first-child{display:block;text-align:left;font-weight:600}
+.stack td:first-child::before{content:none}
+.stack tfoot tr{border:0}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>Гипсокартон в 3D</h1>
+    <p class="lead">Размеры комнат, окна, двери и стояки, а ниже сразу листы, профили и сумма. Сейчас открыт пример квартиры: замените размеры на свои.</p>
+  </div>
+  <nav class="tabs" id="tabs" aria-label="Комнаты"></nav>
+</header>
+
+<main class="app">
+  <section class="stage">
+    <div class="view" id="view">
+      <div id="loading">Загружаю 3D-модель…</div>
+      <div class="tools">
+        <div role="group" aria-label="Поставить на стену">
+          <button class="tb" data-tool="window" aria-pressed="false"><i class="dot d-window"></i>Окно</button>
+          <button class="tb" data-tool="door" aria-pressed="false"><i class="dot d-door"></i>Дверь</button>
+          <button class="tb" data-tool="pipe" aria-pressed="false"><i class="dot d-pipe"></i>Стояк</button>
+        </div>
+        <div role="group" aria-label="Вид">
+          <button class="tb" data-mode="sheets" aria-pressed="true">Листы</button>
+          <button class="tb" data-mode="frame" aria-pressed="false">Каркас</button>
+          <button class="tb" id="fit">Вид целиком</button>
+        </div>
+      </div>
+      <div class="hint"><span id="hint">Крутите модель мышью или пальцем. Окна и двери можно перетаскивать по стене.</span></div>
+    </div>
+    <div class="scope" id="scope">Считать:
+      <button data-scope="all" aria-pressed="true">Всю квартиру</button>
+      <button data-scope="room" aria-pressed="false" id="scope-room">Эту комнату</button>
+    </div>
+    <div class="sum" id="sum"></div>
+  </section>
+  <aside class="side" id="side" aria-label="Параметры комнаты"></aside>
+</main>
+
+<section class="spec">
+  <div>
+    <h2>Смета</h2>
+    <div class="scroll">
+      <table class="stack" id="spec">
+        <thead><tr><th>Материал</th><th class="r">Нужно</th><th class="r">Цена, ₸</th><th class="r">Сумма</th></tr></thead>
+        <tbody id="spec-b"></tbody>
+        <tbody id="spec-x" class="extra"></tbody>
+        <tfoot id="spec-f"></tfoot>
+      </table>
+    </div>
+    <p class="note">Цены из вашего избранного. Профиля ПП 60/27 там нет: его цена примерная, поправьте её в таблице.</p>
+  </div>
+  <div>
+    <h2>По комнатам</h2>
+    <div class="scroll">
+      <table class="stack" id="rt">
+        <thead><tr><th>Комната</th><th class="r">Обшивка</th><th class="r">ГКЛ</th><th class="r">ГКЛВ</th><th class="r">ПН</th><th class="r">ПП</th></tr></thead>
+        <tbody id="rt-b"></tbody>
+      </table>
+    </div>
+    <details>
+      <summary>Как считаем</summary>
+      <ul>
+        <li>Лист 2500×1200 = 3 м². Площадь стен за вычетом окон, дверей и коробов плюс запас на подрезку делим на 3 и округляем вверх. Обрезки идут на другие стены, поэтому по квартире выходит меньше, чем сумма по комнатам.</li>
+        <li>Стены: каркас по схеме Knauf С 623. ПН 28/27 по полу и потолку (под дверью нет), стойки ПП 60/27 с шагом 600 мм, у каждого проёма своя стойка и перемычки сверху и снизу.</li>
+        <li>Профили раскраиваем по 3 м: куски укладываются в целые профили так, чтобы обрезков было меньше всего. Стойка выше 3 м наращивается удлинителем.</li>
+        <li>Короб стояка: ГКЛВ, лицевая сторона и боковины (у угла одна), каркас по углам и через 600 мм. Оставьте ревизионный люк напротив ревизии трубы.</li>
+        <li>Потолок: ПН по периметру, ПП с шагом 600 мм поперёк листов, перемычки на стыках торцов, подвесы через 1 м.</li>
+        <li>Ротбанд: 8,5 кг на 1 м² при слое 10 мм (норма Knauf). Откосы: две стороны и верх проёма шириной 25 см.</li>
+        <li>ГКЛВ 9,5 мм лёгкий и обычно идёт на потолки. На стены санузла лучше ГКЛВ 12,5 мм: он жёстче.</li>
+      </ul>
+    </details>
+  </div>
+</section>
+<div class="bar" id="bar"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const KEY='gkl3d.v1',SHEET=3,BAR=3,STEP=0.6,T=0.12;
+const LET=['А','Б','В','Г'];
+const FIN={frame:'ГКЛ',plaster:'Ротбанд',none:'Нет'};
+const TYPES={window:'Окно',door:'Дверь',pipe:'Стояк'};
+const NAMES={gkl:'Knauf ГКЛ 2500×1200×12,5',gklv:'Knauf ГКЛВ 2500×1200×9,5, влагостойкий',pn:'Hitec ПН 28/27, 0,6 мм, 3 м',pp:'Стоечный ПП 60/27, 3 м',rot:'Knauf Rotband 30 кг'};
+const SHORT={gkl:'ГКЛ 12,5',gklv:'ГКЛВ 9,5',pn:'ПН 28/27',pp:'ПП 60/27',rot:'Ротбанд'};
+const SW={gkl:'#d9d9d2',gklv:'#8fc4a4',pn:'#aab3bd',pp:'#7f8a96',rot:'#e8d6c8'};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(v,d=2)=>Number(v).toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d});
+const money=v=>Math.round(v).toLocaleString('ru-RU')+' ₸';
+const plural=(n,f)=>{const a=n%10,b=n%100;return f[a===1&&b!==11?0:a>=2&&a<=4&&(b<10||b>=20)?1:2]};
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const num=v=>parseFloat(String(v).replace(',','.').replace(/\s/g,''));
+
+let uid=1;
+const mk=(type,wall,s,o)=>Object.assign({id:uid++,type,wall,s},o);
+function sample(){return{
+  rooms:[
+    {name:'Спальня',L:3.6,W:3.2,H:2.7,mat:'gkl',ceil:'gkl',fin:['frame','frame','frame','frame'],items:[
+      mk('window',0,1.1,{w:1.4,h:1.5,y:0.85}),mk('door',2,0.35,{w:0.8,h:2.05,y:0})]},
+    {name:'Кухня',L:3.2,W:2.8,H:2.7,mat:'gkl',ceil:'none',fin:['plaster','frame','frame','plaster'],items:[
+      mk('window',0,0.9,{w:1.3,h:1.4,y:0.9}),mk('door',2,1.9,{w:0.8,h:2.05,y:0})]},
+    {name:'Санузел',L:2.2,W:1.7,H:2.7,mat:'gklv',ceil:'gklv',fin:['frame','frame','frame','frame'],items:[
+      mk('door',2,1.3,{w:0.7,h:2.05,y:0}),mk('pipe',0,0,{w:0.35,h:2.7,y:0,d:0.3})]}
+  ],
+  cur:0,sel:null,waste:10,mm:15,slopes:true,scope:'all',mode:'sheets',
+  price:{gkl:2980,gklv:2950,pn:1840,pp:2100,rot:2690}
+}}
+let S=null,tool=null;
+const room=()=>S.rooms[S.cur];
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const hist=[];
+const commit=()=>{const j=JSON.stringify(S);if(hist[hist.length-1]!==j){hist.push(j);if(hist.length>80)hist.shift()}save();const u=$('[data-act=undo]');if(u)u.disabled=hist.length<2};
+function undo(){if(hist.length<2)return;hist.pop();S=JSON.parse(hist[hist.length-1]);save();renderAll()}
+
+/* ---------- geometry and calculation ---------- */
+function walls(r){const{L,W}=r;return[
+  {p0:[0,0],u:[1,0],n:[0,1],len:L},{p0:[L,0],u:[0,1],n:[-1,0],len:W},
+  {p0:[L,W],u:[-1,0],n:[0,-1],len:L},{p0:[0,W],u:[0,-1],n:[1,0],len:W}]}
+const holesOf=(r,i)=>r.items.filter(t=>t.wall===i&&t.type!=='pipe').map(t=>({x0:t.s,x1:t.s+t.w,y0:t.y,y1:t.y+t.h,t}));
+const boxesOf=(r,i)=>r.items.filter(t=>t.wall===i&&t.type==='pipe').map(t=>({x0:t.s,x1:t.s+t.w,t}));
+function subtract(a,b,cuts,min=0.02){let segs=[[a,b]];for(const c of cuts){const n=[];for(const[p,q]of segs){if(c[1]<=p||c[0]>=q){n.push([p,q]);continue}if(c[0]>p)n.push([p,c[0]]);if(c[1]<q)n.push([c[1],q])}segs=n}return segs.filter(s=>s[1]-s[0]>min)}
+function rects(len,H,holes){
+  const xs=[...new Set([0,len,...holes.flatMap(h=>[h.x0,h.x1])].map(v=>clamp(v,0,len)))].sort((a,b)=>a-b),out=[];
+  for(let k=0;k<xs.length-1;k++){const a=xs[k],b=xs[k+1];if(b-a<1e-4)continue;const m=(a+b)/2;
+    for(const[p,q]of subtract(0,H,holes.filter(h=>h.x0<m&&h.x1>m).map(h=>[h.y0,h.y1]),1e-4))out.push({x0:a,x1:b,y0:p,y1:q})}
+  return out}
+function clampItems(r){const W=walls(r);for(const t of r.items){const len=W[t.wall].len;
+  t.w=clamp(t.w,0.2,len);t.s=clamp(t.s,0,len-t.w);
+  if(t.type==='pipe'){t.d=clamp(t.d,0.1,1.2);t.y=0;t.h=r.H}
+  else if(t.type==='door'){t.y=0;t.h=clamp(t.h,0.5,r.H)}
+  else{t.h=clamp(t.h,0.2,r.H-0.05);t.y=clamp(t.y,0,r.H-t.h)}}}
+function calcRoom(r){
+  const H=r.H,c={area:{gkl:0,gklv:0},pn:[],pp:[],hang:0,kg:0,joints:0,clad:0,studs:[],rails:[],box:0};
+  const add=(arr,len)=>{while(len>BAR+1e-6){arr.push(BAR);len-=BAR;c.joints++}if(len>0.02)arr.push(len)};
+  walls(r).forEach((w,i)=>{
+    const holes=holesOf(r,i),boxes=boxesOf(r,i),f=r.fin[i];
+    const net=Math.max(0,w.len*H-holes.reduce((s,h)=>s+(h.x1-h.x0)*(h.y1-h.y0),0)-boxes.reduce((s,b)=>s+(b.x1-b.x0)*H,0));
+    if(f==='frame'){
+      c.area[r.mat]+=net;c.clad+=net;
+      const bR=boxes.map(b=>[b.x0,b.x1]),doors=holes.filter(h=>h.y0<0.05).map(h=>[h.x0,h.x1]);
+      for(const[p,q]of subtract(0,w.len,[...bR,...doors]))add(c.pn,q-p);
+      for(const[p,q]of subtract(0,w.len,bR))add(c.pn,q-p);
+      const jambs=[...holes,...boxes].flatMap(h=>[h.x0,h.x1]);
+      let xs=[];for(let x=0;x<w.len-0.05;x+=STEP)xs.push(x);xs.push(w.len);
+      xs=xs.filter(x=>!jambs.some(j=>Math.abs(j-x)<0.1)).concat(jambs);
+      xs=[...new Set(xs.map(x=>Math.round(x*1000)/1000))].filter(x=>!boxes.some(b=>x>b.x0+0.01&&x<b.x1-0.01));
+      for(const x of xs)for(const[p,q]of subtract(0,H,holes.filter(h=>x>h.x0+0.01&&x<h.x1-0.01).map(h=>[h.y0,h.y1]))){
+        add(c.pp,q-p);c.studs.push({wall:i,x,y0:p,y1:q});if(q-p>0.3)c.hang+=Math.max(1,Math.ceil((q-p)/1.5))}
+      for(const h of holes){
+        if(H-h.y1>0.05){add(c.pp,h.x1-h.x0);c.rails.push({wall:i,x0:h.x0,x1:h.x1,y:h.y1})}
+        if(h.y0>0.05){add(c.pp,h.x1-h.x0);c.rails.push({wall:i,x0:h.x0,x1:h.x1,y:h.y0})}}
+    }else if(f==='plaster')c.kg+=net*S.mm/10*8.5;
+    for(const b of boxes){
+      const sides=(b.x0<0.05?0:1)+(b.x1>w.len-0.05?0:1),d=b.t.d,bw=b.x1-b.x0;
+      c.area.gklv+=(bw+d*sides)*H;c.clad+=(bw+d*sides)*H;c.box++;
+      for(let k=0;k<2;k++){add(c.pn,bw);for(let s=0;s<sides;s++)add(c.pn,d)}
+      const nV=2+sides+Math.floor((bw-0.01)/STEP)+sides*Math.floor((d-0.01)/STEP);
+      for(let k=0;k<nV;k++)add(c.pp,H);c.hang+=sides*Math.ceil(H/1.5)}
+    if(S.slopes)for(const h of holes)c.kg+=(2*(h.y1-h.y0)+(h.x1-h.x0))*0.25*S.mm/10*8.5;
+  });
+  if(r.ceil!=='none'){
+    const A=Math.max(r.L,r.W),B=Math.min(r.L,r.W),n=Math.max(1,Math.ceil(B/STEP)-1),rows=Math.max(0,Math.ceil(A/2.5)-1);
+    c.area[r.ceil]+=r.L*r.W;c.clad+=r.L*r.W;
+    [r.L,r.L,r.W,r.W].forEach(v=>add(c.pn,v));
+    for(let k=0;k<n;k++)add(c.pp,A);
+    for(let k=0;k<rows*(n+1);k++)add(c.pp,B/(n+1));
+    c.hang+=n*Math.ceil(A/1.0)}
+  return c}
+function pack(pieces){const bins=[];for(const p of[...pieces].sort((a,b)=>b-a)){const i=bins.findIndex(r=>r>=p-1e-6);if(i<0)bins.push(BAR-p);else bins[i]-=p}return bins.length}
+function totals(list){
+  const t={area:{gkl:0,gklv:0},pn:[],pp:[],kg:0,hang:0,joints:0,clad:0,box:0,rooms:[]};
+  for(const r of list){const c=calcRoom(r);t.rooms.push(c);for(const k of['gkl','gklv'])t.area[k]+=c.area[k];
+    t.pn.push(...c.pn);t.pp.push(...c.pp);t.kg+=c.kg;t.hang+=c.hang;t.joints+=c.joints;t.clad+=c.clad;t.box+=c.box}
+  const k=1+S.waste/100;
+  t.q={gkl:Math.ceil(t.area.gkl*k/SHEET-1e-9),gklv:Math.ceil(t.area.gklv*k/SHEET-1e-9),pn:pack(t.pn),pp:pack(t.pp),rot:Math.ceil(t.kg/30-1e-9)};
+  t.cost=Object.keys(t.q).reduce((s,x)=>s+t.q[x]*S.price[x],0);
+  t.bonus=Object.keys(t.q).reduce((s,x)=>s+t.q[x]*Math.round(S.price[x]*0.97),0);
+  return t}
+
+/* ---------- panels ---------- */
+function renderTabs(){
+  $('#tabs').innerHTML=S.rooms.map((r,i)=>`<button class="tab" data-room="${i}" aria-current="${i===S.cur}">${esc(r.name||'Комната')}</button>`).join('')+
+  `<select id="preset" aria-label="Добавить комнату"><option value="">+ Комната</option><option value="3,3,gkl">Комната 3×3 м</option><option value="3.2,2.8,gkl">Кухня 3,2×2,8 м</option><option value="2,1.7,gklv">Санузел 2×1,7 м</option><option value="4,1.4,gkl">Коридор 4×1,4 м</option></select>`;
+  $('#scope-room').textContent='Комнату «'+(room().name||'Комната')+'»'}
+const inp=(id,label,attr,v,unit)=>`<label class="fld">${label}<span class="inp"><input id="${id}" ${attr} inputmode="decimal" value="${esc(v)}">${unit?`<i>${unit}</i>`:''}</span></label>`;
+function renderSide(){
+  const r=room(),W=walls(r),it=r.items.find(x=>x.id===S.sel);
+  const opt=(o,v)=>Object.entries(o).map(([k,t])=>`<option value="${k}"${k===v?' selected':''}>${t}</option>`).join('');
+  const label=t=>`${TYPES[t.type]} · стена ${LET[t.wall]}`;
+  const size=t=>t.type==='pipe'?`короб ${fmt(t.w)}×${fmt(t.d)}`:`${fmt(t.w)}×${fmt(t.h)}`;
+  $('#side').innerHTML=`
+  <div class="grp"><div class="gh"><h2>Комната</h2><button class="lnk" data-act="undo"${hist.length<2?' disabled':''}>Отменить</button></div>
+    <label class="fld">Название<input id="f-name" data-r="name" value="${esc(r.name)}"></label>
+    <div class="row3">${inp('f-L','Длина','data-r="L" data-n',fmt(r.L),'м')}${inp('f-W','Ширина','data-r="W" data-n',fmt(r.W),'м')}${inp('f-H','Высота','data-r="H" data-n',fmt(r.H),'м')}</div>
+    <div class="row2">
+      <label class="fld">Листы на стены<select id="f-mat" data-r="mat">${opt({gkl:'ГКЛ 12,5',gklv:'ГКЛВ 9,5'},r.mat)}</select></label>
+      <label class="fld">Потолок<select id="f-ceil" data-r="ceil">${opt({none:'Не обшивать',gkl:'ГКЛ 12,5',gklv:'ГКЛВ 9,5'},r.ceil)}</select></label>
+    </div></div>
+  <div class="grp"><h2>Отделка стен</h2>
+    ${W.map((w,i)=>`<div class="wrow"><b>${LET[i]}</b><span id="wl${i}">${fmt(w.len)} м</span><div class="seg" role="group" aria-label="Стена ${LET[i]}">${Object.entries(FIN).map(([k,v])=>`<button data-fin="${i}" data-v="${k}" aria-pressed="${r.fin[i]===k}">${v}</button>`).join('')}</div></div>`).join('')}
+    <p class="note">ГКЛ — листы на каркасе, Ротбанд — штукатурка без каркаса.</p></div>
+  <div class="grp"><h2>Окна, двери, стояки</h2>
+    <div class="adds">${Object.entries(TYPES).map(([k,v])=>`<button data-add="${k}"><i class="dot d-${k}"></i>+ ${v}</button>`).join('')}</div>
+    <ul class="items">${r.items.length?r.items.map(t=>`<li><button data-sel="${t.id}" aria-current="${t.id===S.sel}"><i class="dot d-${t.type}"></i>${label(t)}<em>${size(t)}</em></button></li>`).join(''):'<li class="note">Пока пусто. Нажмите «Окно» над моделью и кликните по стене.</li>'}</ul>
+    ${it?`<div class="ed">
+      <div class="row2"><label class="fld">Стена<select id="e-wall" data-i="wall">${LET.map((l,i)=>`<option value="${i}"${i===it.wall?' selected':''}>${l} · ${fmt(W[i].len)} м</option>`).join('')}</select></label>
+      ${inp('e-s','От левого угла','data-i="s" data-n',fmt(it.s),'м')}</div>
+      <div class="row2">${inp('e-w',it.type==='pipe'?'Ширина короба':'Ширина','data-i="w" data-n',fmt(it.w),'м')}
+      ${it.type==='pipe'?inp('e-d','Глубина короба','data-i="d" data-n',fmt(it.d),'м'):inp('e-h','Высота','data-i="h" data-n',fmt(it.h),'м')}</div>
+      ${it.type==='window'?inp('e-y','Высота подоконника от пола','data-i="y" data-n',fmt(it.y),'м'):''}
+      <button class="btn" data-del="${it.id}">Удалить ${TYPES[it.type].toLowerCase()}</button></div>`:''}</div>
+  <div class="grp"><h2>Параметры расчёта</h2>
+    <div class="row2">${inp('g-waste','Запас на подрезку','data-g="waste" data-n',S.waste,'%')}${inp('g-mm','Слой Ротбанда','data-g="mm" data-n',S.mm,'мм')}</div>
+    <label class="chk"><input type="checkbox" id="g-slopes" data-g="slopes"${S.slopes?' checked':''}>Откосы окон и дверей Ротбандом</label>
+    ${S.rooms.length>1?`<button class="btn" data-act="delroom">Удалить комнату «${esc(r.name)}»</button>`:''}</div>`}
+function fillEditor(){const it=room().items.find(x=>x.id===S.sel);if(!it)return;
+  for(const k of['s','w','h','y','d']){const e=$('#e-'+k);if(e&&document.activeElement!==e)e.value=fmt(it[k])}}
+
+function renderSum(t){
+  const cells=['gkl','gklv','pn','pp','rot'].map(k=>{const n=t.q[k],u=k==='rot'?plural(n,['мешок','мешка','мешков']):k.startsWith('p')?'шт по 3 м':plural(n,['лист','листа','листов']);
+    const sub=k==='gkl'||k==='gklv'?`${fmt(t.area[k],1)} м² + ${S.waste}%`:k==='rot'?`${fmt(t.kg,0)} кг`:`${fmt(t[k].reduce((a,b)=>a+b,0),1)} м`;
+    return `<div class="cell${n?'':' zero'}"><b><i class="dot" style="background:${SW[k]}"></i>${SHORT[k]}</b><span class="num">${n}</span><small>${u} · ${sub}</small></div>`}).join('');
+  $('#sum').innerHTML=cells+`<div class="cell total"><b>Итого</b><span class="num">${money(t.cost)}</span><small>с бонусами 3%: ${money(t.bonus)}</small></div>`;
+  $('#bar').innerHTML=`<span>${t.q.gkl+t.q.gklv} ${plural(t.q.gkl+t.q.gklv,['лист','листа','листов'])} · ${t.q.pn+t.q.pp} проф.</span><b>${money(t.cost)}</b>`}
+function renderSpecInit(){
+  $('#spec-b').innerHTML=['gkl','gklv','pn','pp','rot'].map(k=>`<tr><td>${NAMES[k]}<small id="w-${k}"></small></td><td class="r" data-l="Нужно" id="q-${k}"></td><td class="r" data-l="Цена, ₸"><input id="p-${k}" data-price="${k}" inputmode="decimal" value="${S.price[k]}" aria-label="Цена: ${SHORT[k]}"></td><td class="r" data-l="Сумма" id="s-${k}"></td></tr>`).join('')}
+function renderSpec(t,all){
+  const k1=1+S.waste/100;
+  for(const k of['gkl','gklv','pn','pp','rot']){
+    const n=t.q[k];
+    $('#q-'+k).textContent=n+' '+(k==='rot'?plural(n,['мешок','мешка','мешков']):k.startsWith('p')?'шт':plural(n,['лист','листа','листов']));
+    $('#s-'+k).textContent=money(n*S.price[k]);
+    const len=k.startsWith('p')?t[k].reduce((a,b)=>a+b,0):0;
+    $('#w-'+k).textContent=k==='gkl'||k==='gklv'?(n?`${fmt(t.area[k],1)} м² × ${fmt(k1,2)} ÷ 3 м² на лист`:'не нужен'):
+      k==='rot'?(n?`${fmt(t.kg,0)} кг ÷ 30 кг`:'не нужен'):`${t[k].length} отрезков, ${fmt(len,1)} м, раскрой по 3 м`}
+  const ex=[['Прямые подвесы',t.hang+' шт'],['Удлинители ПП',t.joints+' шт'],['Саморезы TN25, около 15 на м²',Math.ceil(t.clad*15/50)*50+' шт'],
+    ['Дюбель-гвозди 6×40, шаг 0,5 м',Math.ceil((t.pn.reduce((a,b)=>a+b,0)*2+t.hang*2)/50)*50+' шт']];
+  $('#spec-x').innerHTML=ex.map(([a,b])=>`<tr><td>${a}<small>ориентировочно, в сумму не входит</small></td><td class="r" data-l="Нужно">${b}</td><td></td><td></td></tr>`).join('');
+  $('#spec-f').innerHTML=`<tr><td>Итого ${S.scope==='all'?'по квартире':'по комнате'}</td><td></td><td class="r" data-l="С бонусами">${money(t.bonus)}</td><td class="r" data-l="Итого">${money(t.cost)}</td></tr>`;
+  const k=1+S.waste/100;
+  $('#rt-b').innerHTML=S.rooms.map((r,i)=>{const c=all.rooms[i];
+    return `<tr><td>${esc(r.name||'Комната')}<small>${fmt(r.L)}×${fmt(r.W)}×${fmt(r.H)} м</small></td><td class="r" data-l="Обшивка">${fmt(c.clad,1)} м²</td><td class="r" data-l="ГКЛ">${Math.ceil(c.area.gkl*k/3-1e-9)}</td><td class="r" data-l="ГКЛВ">${Math.ceil(c.area.gklv*k/3-1e-9)}</td><td class="r" data-l="ПН">${pack(c.pn)}</td><td class="r" data-l="ПП">${pack(c.pp)}</td></tr>`}).join('')}
+
+function update(rebuild=true){
+  clampItems(room());
+  const all=totals(S.rooms),t=S.scope==='all'?all:totals([room()]);
+  renderSum(t);renderSpec(t,all);
+  if(rebuild)build3D();
+  save()}
+function renderAll(){renderTabs();renderSide();update();
+  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===S.mode));
+  document.querySelectorAll('[data-scope]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.scope===S.scope))}
+
+function setTool(t){tool=tool===t?null:t;
+  document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===tool));
+  $('#view').classList.toggle('placing',!!tool);
+  $('#hint').textContent=tool?`Кликните по стене, где будет ${tool==='window'?'окно':tool==='door'?'дверь':'стояк'}. Esc — отмена.`:'Крутите модель мышью или пальцем. Окна и двери можно перетаскивать по стене.'}
+function addItem(type,wall,x,y){
+  const r=room(),d={window:{w:1.2,h:1.4,y:0.85},door:{w:0.8,h:2.05,y:0},pipe:{w:0.3,h:r.H,y:0,d:0.3}}[type];
+  const it=mk(type,wall,x-d.w/2,d);if(type==='window'&&y!=null)it.y=y-d.h/2;
+  r.items.push(it);S.sel=it.id;clampItems(r);commit();renderSide();update()}
+
+/* ---------- events ---------- */
+$('#side').addEventListener('input',e=>{
+  const el=e.target,r=room();if(el.dataset.price)return;
+  const v=el.dataset.n!==undefined?num(el.value):el.type==='checkbox'?el.checked:el.value;
+  if(el.dataset.n!==undefined&&!(v>=0))return;
+  if(el.dataset.r){const k=el.dataset.r;
+    if(k==='L'||k==='W')r[k]=clamp(v,0.5,30);else if(k==='H')r[k]=clamp(v,1.8,6);else r[k]=v;
+    if(k==='name')renderTabs();
+    if(k==='L'||k==='W')walls(r).forEach((w,i)=>{const s=$('#wl'+i);if(s)s.textContent=fmt(w.len)+' м'})}
+  else if(el.dataset.i){const it=r.items.find(x=>x.id===S.sel);if(!it)return;it[el.dataset.i]=el.dataset.i==='wall'?+v:v}
+  else if(el.dataset.g){const k=el.dataset.g;S[k]=k==='waste'?clamp(v,0,50):k==='mm'?clamp(v,2,60):v}
+  update()});
+$('#side').addEventListener('change',e=>{commit();if(e.target.id!=='f-name')renderSide()});
+$('#side').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const r=room();
+  if(b.dataset.fin){r.fin[+b.dataset.fin]=b.dataset.v;commit();renderSide();update()}
+  else if(b.dataset.add){const w=walls(r)[0];addItem(b.dataset.add,0,w.len/2,null)}
+  else if(b.dataset.sel){S.sel=+b.dataset.sel===S.sel?null:+b.dataset.sel;renderSide();update()}
+  else if(b.dataset.del){r.items=r.items.filter(x=>x.id!==+b.dataset.del);S.sel=null;commit();renderSide();update()}
+  else if(b.dataset.act==='undo')undo();
+  else if(b.dataset.act==='delroom'){S.rooms.splice(S.cur,1);S.cur=Math.max(0,S.cur-1);S.sel=null;commit();renderAll();fitCam()}});
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-room]');if(!b)return;S.cur=+b.dataset.room;S.sel=null;renderAll();fitCam()});
+$('#tabs').addEventListener('change',e=>{if(e.target.id!=='preset'||!e.target.value)return;
+  const[L,W,m]=e.target.value.split(','),name=e.target.selectedOptions[0].textContent.split(' ')[0];
+  S.rooms.push({name:name+' '+(S.rooms.length+1),L:+L,W:+W,H:room().H,mat:m,ceil:'none',fin:['frame','frame','frame','frame'],items:[mk('door',2,0.3,{w:0.8,h:2.05,y:0})]});
+  S.cur=S.rooms.length-1;S.sel=null;commit();renderAll();fitCam()});
+document.querySelectorAll('[data-tool]').forEach(b=>b.addEventListener('click',()=>setTool(b.dataset.tool)));
+document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{S.mode=b.dataset.mode;renderAll()}));
+document.querySelectorAll('[data-scope]').forEach(b=>b.addEventListener('click',()=>{S.scope=b.dataset.scope;renderAll()}));
+$('#fit').addEventListener('click',()=>fitCam());
+$('#spec').addEventListener('input',e=>{const k=e.target.dataset.price;if(!k)return;const v=num(e.target.value);if(v>=0){S.price[k]=v;update(false)}});
+$('#spec').addEventListener('change',()=>commit());
+addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&tool)setTool(tool);
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!/INPUT|SELECT/.test(document.activeElement.tagName)){e.preventDefault();undo()}
+  if((e.key==='Delete'||e.key==='Backspace')&&S.sel&&!/INPUT|SELECT/.test(document.activeElement.tagName)){room().items=room().items.filter(x=>x.id!==S.sel);S.sel=null;commit();renderSide();update()}});
+
+/* ---------- 3D ---------- */
+let R3=null;
+const lam=(color,o)=>new THREE.MeshLambertMaterial(Object.assign({color},o||{}));
+function init3D(){
+  const view=$('#view');
+  if(!window.THREE||!THREE.OrbitControls){$('#loading').textContent='3D-модель не загрузилась, но расчёт ниже работает.';return}
+  const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+  renderer.setPixelRatio(Math.min(2,devicePixelRatio||1));view.prepend(renderer.domElement);
+  const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(38,1,0.05,200);
+  const ctl=new THREE.OrbitControls(cam,renderer.domElement);
+  ctl.enableDamping=true;ctl.maxPolarAngle=Math.PI*0.495;ctl.minDistance=1.2;ctl.maxDistance=40;ctl.screenSpacePanning=true;
+  scene.add(new THREE.HemisphereLight(0xffffff,0x9a9384,0.8));
+  const sun=new THREE.DirectionalLight(0xffffff,0.55);sun.position.set(-5,9,6);scene.add(sun);
+  const root=new THREE.Group();scene.add(root);
+  R3={renderer,scene,cam,ctl,root,view,mats:[],pivots:[],pick:[],wf:[],fade:[],ray:new THREE.Raycaster(),ptr:new THREE.Vector2()};
+  const ro=new ResizeObserver(()=>{const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/Math.max(1,h);cam.updateProjectionMatrix();if(!R3.fitted){R3.fitted=1;fitCam()}});
+  ro.observe(view);
+  bindPointer();build3D();fitCam();$('#loading').remove();
+  const loop=()=>{requestAnimationFrame(loop);ctl.update();cutaway();renderer.render(scene,cam)};loop()}
+function label(text){
+  const c=document.createElement('canvas'),g=c.getContext('2d');c.width=512;c.height=128;
+  g.font='600 56px Onest, system-ui, sans-serif';const w=g.measureText(text).width+48;
+  g.fillStyle='rgba(255,255,255,.92)';g.beginPath();g.roundRect?g.roundRect((512-w)/2,22,w,84,20):g.rect((512-w)/2,22,w,84);g.fill();
+  g.fillStyle='#15181c';g.textAlign='center';g.textBaseline='middle';g.fillText(text,256,66);
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false}));s.scale.set(1.2,0.3,1);s.renderOrder=5;return s}
+function box(w,h,d,mat,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(Math.max(w,0.001),Math.max(h,0.001),Math.max(d,0.001)),mat);m.position.set(x,y,z);return m}
+function build3D(){
+  if(!R3)return;
+  const r=room(),{root}=R3,H=r.H,frame=S.mode==='frame',c=calcRoom(r);
+  root.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}});
+  root.clear();R3.pick=[];R3.mats=[[],[],[],[]];R3.pivots=[];R3.wf=[];
+  root.position.set(-r.L/2,0,-r.W/2);
+  root.add(box(r.L+2*T,0.04,r.W+2*T,lam(0xd6c6a6),r.L/2,-0.02,r.W/2));
+  const grid=[];for(let x=0.5;x<r.L;x+=0.5)grid.push(x,0.002,0,x,0.002,r.W);for(let z=0.5;z<r.W;z+=0.5)grid.push(0,0.002,z,r.L,0.002,z);
+  const gg=new THREE.BufferGeometry();gg.setAttribute('position',new THREE.Float32BufferAttribute(grid,3));
+  root.add(new THREE.LineSegments(gg,new THREE.LineBasicMaterial({color:0xb5a27f})));
+  const steel=lam(0xc5ccd4),seam=new THREE.LineBasicMaterial({color:0x7d848c}),red=new THREE.LineBasicMaterial({color:0xe5412f,depthTest:false});
+  walls(r).forEach((w,i)=>{
+    const pv=new THREE.Group();pv.position.set(w.p0[0],0,w.p0[1]);pv.rotation.y=Math.atan2(-w.u[1],w.u[0]);root.add(pv);R3.pivots[i]=pv;
+    R3.wf[i]={c:new THREE.Vector3(w.p0[0]+w.u[0]*w.len/2-r.L/2,H/2,w.p0[1]+w.u[1]*w.len/2-r.W/2),n:new THREE.Vector3(w.n[0],0,w.n[1])};
+    const f=r.fin[i],col=frame||f==='none'?0xb7b3aa:f==='plaster'?0xe6d6c8:r.mat==='gklv'?0x9fcbb0:0xe4e4de;
+    const mat=lam(col,{transparent:true});R3.mats[i].push([mat,1]);
+    const holes=holesOf(r,i),boxes=boxesOf(r,i);
+    for(const q of rects(w.len,H,holes)){const m=box(q.x1-q.x0,q.y1-q.y0,T,mat,(q.x0+q.x1)/2,(q.y0+q.y1)/2,-T/2);m.userData.wall=i;pv.add(m);R3.pick.push(m)}
+    pv.add(box(T,H,T,mat,-T/2,H/2,-T/2));
+    const lab=label(`${LET[i]} · ${fmt(w.len)} м`);lab.position.set(w.len/2,H+0.3,-T);pv.add(lab);R3.mats[i].push([lab.material,1]);
+    const pts=[],z=0.004;
+    if(!frame&&f==='frame'){
+      const bx=boxes.map(b=>[b.x0,b.x1]);
+      for(let x=1.2;x<w.len-0.02;x+=1.2){if(bx.some(b=>x>b[0]&&x<b[1]))continue;
+        for(const[p,q]of subtract(0,H,holes.filter(h=>x>h.x0&&x<h.x1).map(h=>[h.y0,h.y1])))pts.push(x,p,z,x,q,z)}
+      for(let y=2.5;y<H-0.02;y+=2.5)for(const[p,q]of subtract(0,w.len,[...bx,...holes.filter(h=>y>h.y0&&y<h.y1).map(h=>[h.x0,h.x1])]))pts.push(p,y,z,q,y,z)}
+    if(pts.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));const ls=new THREE.LineSegments(g,seam.clone());ls.material.transparent=true;R3.mats[i].push([ls.material,1]);pv.add(ls)}
+    if(frame&&f==='frame'){const sm=steel.clone();sm.transparent=true;R3.mats[i].push([sm,1]);
+      for(const st of c.studs.filter(s=>s.wall===i))pv.add(box(0.06,st.y1-st.y0,0.027,sm,clamp(st.x,0.03,w.len-0.03),(st.y0+st.y1)/2,0.014));
+      for(const rl of c.rails.filter(s=>s.wall===i))pv.add(box(rl.x1-rl.x0,0.06,0.027,sm,(rl.x0+rl.x1)/2,rl.y,0.014));
+      const bx=boxes.map(b=>[b.x0,b.x1]);
+      for(const[p,q]of subtract(0,w.len,[...bx,...holes.filter(h=>h.y0<0.05).map(h=>[h.x0,h.x1])]))pv.add(box(q-p,0.028,0.028,sm,(p+q)/2,0.014,0.014));
+      for(const[p,q]of subtract(0,w.len,bx))pv.add(box(q-p,0.028,0.028,sm,(p+q)/2,H-0.014,0.014))}
+    for(const t of r.items.filter(t=>t.wall===i)){
+      const sel=t.id===S.sel,g=new THREE.Group();pv.add(g);
+      const tag=m=>{m.userData.item=t.id;m.userData.wall=i;R3.pick.push(m);return m};
+      if(t.type==='window'){
+        const glass=lam(0x9fd0ea,{transparent:true,opacity:0.45}),wf=lam(0xf7f7f5,{transparent:true});R3.mats[i].push([glass,0.45],[wf,1]);
+        g.add(tag(box(t.w,t.h,0.02,glass,t.s+t.w/2,t.y+t.h/2,-T/2)));
+        [[t.w,0.05,t.s+t.w/2,t.y+0.025],[t.w,0.05,t.s+t.w/2,t.y+t.h-0.025]].forEach(([a,b,x,y])=>g.add(tag(box(a,b,0.07,wf,x,y,-T/2))));
+        [t.s+0.025,t.s+t.w/2,t.s+t.w-0.025].forEach(x=>g.add(tag(box(0.05,t.h,0.07,wf,x,t.y+t.h/2,-T/2))));
+        if(t.y>0.05)g.add(tag(box(t.w+0.1,0.03,0.24,wf,t.s+t.w/2,t.y-0.015,0.06)))}
+      else if(t.type==='door'){
+        const wood=lam(0x9b6b47,{transparent:true});R3.mats[i].push([wood,1]);
+        const hp=new THREE.Group();hp.position.set(t.s+0.01,0,0);hp.rotation.y=-0.5;g.add(hp);
+        hp.add(tag(box(t.w-0.02,t.h-0.01,0.04,wood,(t.w-0.02)/2,(t.h-0.01)/2,0.02)));
+        hp.add(tag(box(0.12,0.025,0.03,steel,t.w-0.12,1.0,0.06)))}
+      else{
+        const bm=lam(frame?0xc5ccd4:0x8fc4a4,{transparent:true,opacity:frame?0.18:0.62}),pm=lam(0x8e959c);
+        g.add(tag(box(t.w,H,t.d,bm,t.s+t.w/2,H/2,t.d/2)));
+        const pipe=new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.055,H,20),pm);pipe.position.set(t.s+t.w/2,H/2,t.d/2);g.add(pipe);
+        const ring=new THREE.Mesh(new THREE.CylinderGeometry(0.068,0.068,0.12,20),lam(0xd93a28));ring.position.set(t.s+t.w/2,0.45,t.d/2);g.add(ring);
+        const e=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(t.w,H,t.d)),new THREE.LineBasicMaterial({color:0x2f7d56}));e.position.set(t.s+t.w/2,H/2,t.d/2);g.add(e)}
+      if(sel){const x0=t.s,x1=t.s+t.w,y0=t.y,y1=t.type==='pipe'?H:t.y+t.h,zz=t.type==='pipe'?t.d+0.01:0.01;
+        const g2=new THREE.BufferGeometry();g2.setAttribute('position',new THREE.Float32BufferAttribute([x0,y0,zz,x1,y0,zz,x1,y0,zz,x1,y1,zz,x1,y1,zz,x0,y1,zz,x0,y1,zz,x0,y0,zz],3));
+        const ls=new THREE.LineSegments(g2,red.clone());ls.renderOrder=4;g.add(ls)}}
+  });
+  if(r.ceil!=='none'){
+    const cm=lam(r.ceil==='gklv'?0x9fcbb0:0xe4e4de,{transparent:true,opacity:0.16,depthWrite:false,side:THREE.DoubleSide});
+    root.add(box(r.L,0.0125,r.W,cm,r.L/2,H-0.006,r.W/2));
+    const pts=[];
+    if(frame){const A=r.L>=r.W,n=Math.max(1,Math.ceil(Math.min(r.L,r.W)/STEP)-1),B=Math.min(r.L,r.W);
+      for(let k=1;k<=n;k++){const v=B*k/(n+1);A?pts.push(0,H-0.03,v,r.L,H-0.03,v):pts.push(v,H-0.03,0,v,H-0.03,r.W)}}
+    else{for(let x=1.2;x<r.L;x+=1.2)pts.push(x,H-0.014,0,x,H-0.014,r.W);for(let z=2.5;z<r.W;z+=2.5)pts.push(0,H-0.014,z,r.L,H-0.014,z)}
+    if(pts.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));root.add(new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:frame?0x6d7782:0x9aa0a6})))}}
+}
+function cutaway(){
+  const cp=R3.cam.position;
+  R3.wf.forEach((w,i)=>{const out=cp.clone().sub(w.c).dot(w.n)<-0.05&&cp.y<room().H*3.2;R3.fade[i]=out;
+    for(const[m,o]of R3.mats[i]){m.opacity=out?o*0.12:o;m.depthWrite=!out&&o>0.9}})}
+function fitCam(){
+  if(!R3)return;const r=room(),m=Math.max(r.L,r.W,2.4);
+  const c=R3.cam,rad=Math.hypot(r.L,r.W,r.H)/2,vf=c.fov*Math.PI/360,hf=Math.atan(Math.tan(vf)*c.aspect),d=rad*1.12/Math.sin(Math.min(vf,hf));
+  const dir=new THREE.Vector3(0.38,0.72,0.95).normalize();
+  R3.ctl.target.set(0,r.H*0.4,0);c.position.copy(dir.multiplyScalar(d)).add(R3.ctl.target);R3.ctl.update()}
+function bindPointer(){
+  const el=R3.renderer.domElement;let down=null,drag=null,raf=0;
+  const cast=e=>{const b=el.getBoundingClientRect();R3.ptr.set((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1);R3.ray.setFromCamera(R3.ptr,R3.cam)};
+  const hit=e=>{cast(e);return R3.ray.intersectObjects(R3.pick,false).find(h=>!R3.fade[h.object.userData.wall])};
+  const local=(i,p)=>R3.pivots[i].worldToLocal(p.clone());
+  el.addEventListener('pointerdown',e=>{
+    down={x:e.clientX,y:e.clientY};if(tool)return;
+    const h=hit(e);if(!h||h.object.userData.item==null)return;
+    const it=room().items.find(x=>x.id===h.object.userData.item);if(!it)return;
+    const l=local(it.wall,h.point);
+    drag={it,dx:l.x-it.s,dy:l.y-it.y,moved:false};R3.ctl.enabled=false;el.setPointerCapture(e.pointerId);
+    if(S.sel!==it.id){S.sel=it.id;renderSide();build3D()}});
+  el.addEventListener('pointermove',e=>{
+    if(!drag)return;cast(e);
+    const pv=R3.pivots[drag.it.wall],n=R3.wf[drag.it.wall].n,o=pv.localToWorld(new THREE.Vector3());
+    const p=R3.ray.ray.intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(n,o),new THREE.Vector3());if(!p)return;
+    const l=local(drag.it.wall,p);drag.it.s=l.x-drag.dx;if(drag.it.type==='window')drag.it.y=l.y-drag.dy;drag.moved=true;
+    clampItems(room());
+    if(!raf)raf=requestAnimationFrame(()=>{raf=0;update();fillEditor()})});
+  el.addEventListener('pointerup',e=>{
+    const click=down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<6;down=null;
+    if(drag){const m=drag.moved;drag=null;R3.ctl.enabled=true;if(m){commit();renderSide()}return}
+    if(!click)return;const h=hit(e);
+    if(tool){if(h){const i=h.object.userData.wall,l=local(i,h.point);const t=tool;setTool(t);addItem(t,i,l.x,l.y)}return}
+    const id=h&&h.object.userData.item;
+    if((id||null)!==S.sel){S.sel=id||null;renderSide();build3D()}})}
+
+/* ---------- start ---------- */
+function start(d){
+  try{S=d&&d.rooms?d:JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
+  if(!S||!Array.isArray(S.rooms)||!S.rooms.length)S=sample();
+  const def=sample();for(const k in def)if(S[k]===undefined)S[k]=def[k];
+  S.price=Object.assign(def.price,S.price);S.cur=clamp(S.cur|0,0,S.rooms.length-1);
+  uid=Math.max(0,...S.rooms.flatMap(r=>r.items.map(t=>t.id)))+1;
+  hist.length=0;hist.push(JSON.stringify(S));
+  renderSpecInit();renderAll();
+  try{init3D()}catch(e){$('#loading').textContent='3D-модель не запустилась, но расчёт ниже работает.'}}
+window.claude?.hot?.snapshot?.(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+}
+</script>
+</body>
+</html>
