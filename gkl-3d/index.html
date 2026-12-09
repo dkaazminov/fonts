@@ -59,6 +59,11 @@ h1{font-weight:700;font-size:clamp(30px,3.6vw,44px);line-height:1.05;letter-spac
 .cell.total .num{margin:0}
 @media(max-width:600px){.sum{grid-template-columns:repeat(2,minmax(0,1fr))}.cell:nth-child(5){grid-column:1/-1}}
 .cell.total small{color:rgb(255 255 255/.82)}
+.setup{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:12px 28px;background:var(--panel);border:2px solid #1f5fd6;border-radius:14px;padding:14px 18px 16px}
+.setup h2{font-size:18px}
+.seg button{padding:0 4px;line-height:1.15}
+@media(max-width:760px){.setup{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.setup{padding:12px 14px 14px}.wrow{grid-template-columns:22px minmax(0,1fr)}.wrow .seg{grid-column:1/-1}.seg button{font-size:13px}}
 .side{background:var(--panel);border-radius:14px;padding:2px 18px 18px;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;border:1px solid var(--line)}
 .grp{padding:14px 0;border-bottom:1px solid var(--line)}
 .grp:last-child{border-bottom:0}
@@ -137,6 +142,7 @@ th,td{padding:6px 4px}
 
 <main class="app">
   <section class="stage">
+    <div class="setup" id="setup"></div>
     <div class="view" id="view">
       <div id="loading">Загружаю 3D-модель…</div>
       <div class="tools">
@@ -151,7 +157,7 @@ th,td{padding:6px 4px}
           <button class="tb" id="fit">Вид целиком</button>
         </div>
       </div>
-      <div class="hint"><span id="hint">Крутите модель мышью или пальцем. Окна и двери можно перетаскивать по стене.</span></div>
+      <div class="hint"><span id="hint">Крутите модель мышью или пальцем. Клик по стене — обшивать её или нет. Окна и двери перетаскиваются.</span></div>
     </div>
     <div class="scope" id="scope">Считать:
       <button data-scope="all" aria-pressed="true">Всю квартиру</button>
@@ -206,7 +212,7 @@ th,td{padding:6px 4px}
 const $=s=>document.querySelector(s);
 const KEY='gkl3d.v1',SHEET=3,BAR=3,STEP=0.6,T=0.12;
 const LET=['А','Б','В','Г'];
-const FIN={frame:'ГКЛ',plaster:'Ротбанд',none:'Нет'};
+const FIN={frame:'Гипсокартон',plaster:'Штукатурка',none:'Без отделки'};
 const TYPES={window:'Окно',door:'Дверь',pipe:'Стояк'};
 const NAMES={gkl:'Knauf ГКЛ 2500×1200×12,5',gklv:'Knauf ГКЛВ 2500×1200×9,5, влагостойкий',pn:'Hitec ПН 28/27, 0,6 мм, 3 м',pp:'Стоечный ПП 60/27, 3 м',rot:'Knauf Rotband 30 кг'};
 const SHORT={gkl:'ГКЛ 12,5',gklv:'ГКЛВ 9,5',pn:'ПН 28/27',pp:'ПП 60/27',rot:'Ротбанд'};
@@ -315,18 +321,19 @@ function renderSide(){
   const opt=(o,v)=>Object.entries(o).map(([k,t])=>`<option value="${k}"${k===v?' selected':''}>${t}</option>`).join('');
   const label=t=>`${TYPES[t.type]} · стена ${LET[t.wall]}`;
   const size=t=>t.type==='pipe'?`короб ${fmt(t.w)}×${fmt(t.d)}`:`${fmt(t.w)}×${fmt(t.h)}`;
-  $('#side').innerHTML=`
-  <div class="grp"><div class="gh"><h2>Комната</h2><button class="lnk" data-act="undo"${hist.length<2?' disabled':''}>Отменить</button></div>
+  $('#setup').innerHTML=`
+  <div class="sblk"><div class="gh"><h2>1. Размеры комнаты</h2><button class="lnk" data-act="undo"${hist.length<2?' disabled':''}>Отменить</button></div>
     <label class="fld">Название<input id="f-name" data-r="name" value="${esc(r.name)}"></label>
     <div class="row3">${inp('f-L','Длина','data-r="L" data-n',fmt(r.L),'м')}${inp('f-W','Ширина','data-r="W" data-n',fmt(r.W),'м')}${inp('f-H','Высота','data-r="H" data-n',fmt(r.H),'м')}</div>
     <div class="row2">
       <label class="fld">Листы на стены<select id="f-mat" data-r="mat">${opt({gkl:'ГКЛ 12,5',gklv:'ГКЛВ 9,5'},r.mat)}</select></label>
       <label class="fld">Потолок<select id="f-ceil" data-r="ceil">${opt({none:'Не обшивать',gkl:'ГКЛ 12,5',gklv:'ГКЛВ 9,5'},r.ceil)}</select></label>
     </div></div>
-  <div class="grp"><h2>Отделка стен</h2>
+  <div class="sblk"><h2>2. Какие стены обшивать</h2>
     ${W.map((w,i)=>`<div class="wrow"><b>${LET[i]}</b><span id="wl${i}">${fmt(w.len)} м</span><div class="seg" role="group" aria-label="Стена ${LET[i]}">${Object.entries(FIN).map(([k,v])=>`<button data-fin="${i}" data-v="${k}" aria-pressed="${r.fin[i]===k}">${v}</button>`).join('')}</div></div>`).join('')}
-    <p class="note">ГКЛ — листы на каркасе, Ротбанд — штукатурка без каркаса.</p></div>
-  <div class="grp"><h2>Окна, двери, стояки</h2>
+    <p class="note">Или кликните по стене на 3D-модели: гипсокартон ↔ без отделки.</p></div>`;
+  $('#side').innerHTML=`
+  <div class="grp"><h2>3. Окна, двери, стояки</h2>
     <div class="adds">${Object.entries(TYPES).map(([k,v])=>`<button data-add="${k}"><i class="dot d-${k}"></i>+ ${v}</button>`).join('')}</div>
     <ul class="items">${r.items.length?r.items.map(t=>`<li><button data-sel="${t.id}" aria-current="${t.id===S.sel}"><i class="dot d-${t.type}"></i>${label(t)}<em>${size(t)}</em></button></li>`).join(''):'<li class="note">Пока пусто. Нажмите «Окно» над моделью и кликните по стене.</li>'}</ul>
     ${it?`<div class="ed">
@@ -381,14 +388,14 @@ function renderAll(){renderTabs();renderSide();update();
 function setTool(t){tool=tool===t?null:t;
   document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===tool));
   $('#view').classList.toggle('placing',!!tool);
-  $('#hint').textContent=tool?`Кликните по стене, где будет ${tool==='window'?'окно':tool==='door'?'дверь':'стояк'}. Esc — отмена.`:'Крутите модель мышью или пальцем. Окна и двери можно перетаскивать по стене.'}
+  $('#hint').textContent=tool?`Кликните по стене, где будет ${tool==='window'?'окно':tool==='door'?'дверь':'стояк'}. Esc — отмена.`:'Клик по стене — обшивать её или нет. Окна и двери перетаскиваются.'}
 function addItem(type,wall,x,y){
   const r=room(),d={window:{w:1.2,h:1.4,y:0.85},door:{w:0.8,h:2.05,y:0},pipe:{w:0.3,h:r.H,y:0,d:0.3}}[type];
   const it=mk(type,wall,x-d.w/2,d);if(type==='window'&&y!=null)it.y=y-d.h/2;
   r.items.push(it);S.sel=it.id;clampItems(r);commit();renderSide();update()}
 
 /* ---------- events ---------- */
-$('#side').addEventListener('input',e=>{
+for(const P of['#side','#setup'])$(P).addEventListener('input',e=>{
   const el=e.target,r=room();if(el.dataset.price)return;
   const v=el.dataset.n!==undefined?num(el.value):el.type==='checkbox'?el.checked:el.value;
   if(el.dataset.n!==undefined&&!(v>=0))return;
@@ -399,8 +406,8 @@ $('#side').addEventListener('input',e=>{
   else if(el.dataset.i){const it=r.items.find(x=>x.id===S.sel);if(!it)return;it[el.dataset.i]=el.dataset.i==='wall'?+v:v}
   else if(el.dataset.g){const k=el.dataset.g;S[k]=k==='waste'?clamp(v,0,50):k==='mm'?clamp(v,2,60):v}
   update()});
-$('#side').addEventListener('change',e=>{commit();if(e.target.id!=='f-name')renderSide()});
-$('#side').addEventListener('click',e=>{
+for(const P of['#side','#setup'])$(P).addEventListener('change',e=>{commit();if(e.target.id!=='f-name')renderSide()});
+for(const P of['#side','#setup'])$(P).addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const r=room();
   if(b.dataset.fin){r.fin[+b.dataset.fin]=b.dataset.v;commit();renderSide();update()}
   else if(b.dataset.add){const w=walls(r)[0];addItem(b.dataset.add,0,w.len/2,null)}
@@ -550,6 +557,7 @@ function bindPointer(){
     if(!click)return;const h=hit(e);
     if(tool){if(h){const i=h.object.userData.wall,l=local(i,h.point);const t=tool;setTool(t);addItem(t,i,l.x,l.y)}return}
     const id=h&&h.object.userData.item;
+    if(h&&!id&&h.object.userData.wall!=null&&!S.sel){const r=room(),i=h.object.userData.wall;r.fin[i]=r.fin[i]==='frame'?'none':'frame';commit();renderSide();update();return}
     if((id||null)!==S.sel){S.sel=id||null;renderSide();build3D()}})}
 
 /* ---------- start ---------- */
