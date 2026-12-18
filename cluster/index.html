@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Приборная панель Gloria Y33</title>
+<meta name="claude:search" content="Цифровая приборная панель для Nissan Gloria Y33 1998 года в стиле современных немецких кластеров: два круглых циферблата со стрелками и центральный экран на широкоформатном дисплее 12,3 дюйма 1920×720. Под панелью стенд проверки: ползунки датчиков, режим авто-езды, управление с клавиатуры, прогон стрелок, тест ламп и переключение тем оформления. Похоже на виртуальную приборку, digital dashboard, instrument cluster.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@200;300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a0b0d;--card:#121418;--line:#23272d;--ink:#e9ecef;--dim:#8b939c;--acc:#3aa0ff;--red:#ff3b30}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Inter Tight",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1920px;margin:0 auto;padding:16px}
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;margin-bottom:14px}
+h1{font-weight:300;font-size:clamp(26px,3.4vw,44px);line-height:1.05;margin:0}
+.top p{margin:6px 0 0;color:var(--dim)}
+#stage{width:100%;aspect-ratio:8/3;background:#000;border-radius:18px;overflow:hidden;display:grid;place-items:center;box-shadow:0 0 0 1px #1c1f24,0 30px 80px -30px #000}
+#stage:fullscreen{width:100vw;height:100vh;aspect-ratio:auto;border-radius:0}
+body.kiosk{overflow:hidden;background:#000}
+body.kiosk #stage{position:fixed;inset:0;width:100vw;height:100vh;aspect-ratio:auto;border-radius:0;z-index:5}
+canvas{display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:14px;margin-top:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+h2{font-size:17px;font-weight:500;margin:0 0 10px;color:#fff}
+h2+*{margin-top:0}
+.card h2:not(:first-child){margin-top:18px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+button{font:inherit;font-size:15px;color:var(--ink);background:#1b1e23;border:1px solid #2b3037;border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer}
+button:hover{background:#23272e}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.on{background:var(--acc);border-color:var(--acc);color:#05080c;font-weight:600}
+button.lamp.on{background:#2a2f36;border-color:var(--lc,#fff);color:var(--lc,#fff);box-shadow:inset 0 0 0 1px var(--lc,#fff)}
+.row{display:grid;grid-template-columns:7.5em minmax(0,1fr) 6.4em;gap:10px;align-items:center;min-height:40px}
+.row label{color:var(--dim);font-size:15px}
+.row output{text-align:right;font-variant-numeric:tabular-nums;font-weight:500}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px}
+input[type=text]{font:inherit;font-size:16px;width:100%;background:#0c0e11;color:var(--ink);border:1px solid #2b3037;border-radius:10px;min-height:44px;padding:0 12px}
+.row.lock input{opacity:.35}
+.pedals{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.pedals button{min-height:56px;user-select:none;-webkit-user-select:none;touch-action:none}
+.pedals button.on{background:#2fd16a;border-color:#2fd16a}
+.pedals #brk.on{background:var(--red);border-color:var(--red);color:#fff}
+.note{color:var(--dim);font-size:14px;margin:10px 0 0}
+kbd{font:500 13px "Inter Tight",sans-serif;background:#1f2329;border:1px solid #333941;border-radius:5px;padding:1px 6px}
+code{font-size:13px;color:#c9d3dd;overflow-wrap:anywhere}
+.wsrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div>
+      <h1>Nissan Gloria Y33 — цифровая приборка</h1>
+      <p>Широкоформатный экран 12,3″ · 1920×720 (8:3) · немецкая классика: два циферблата и центральный дисплей</p>
+    </div>
+    <div class="seg">
+      <button id="fs" type="button">Во весь экран</button>
+      <button id="kiosk" type="button">Только приборка <kbd>K</kbd></button>
+    </div>
+  </div>
+
+  <div id="stage"><canvas id="cv" role="img" aria-label="Приборная панель: спидометр, тахометр, центральный дисплей"></canvas></div>
+
+  <section class="grid">
+    <div class="card">
+      <h2>Зажигание</h2>
+      <div class="seg" data-g="ign">
+        <button type="button" data-k="ign" data-v="off">Выкл</button>
+        <button type="button" data-k="ign" data-v="on">Зажигание</button>
+        <button type="button" data-k="ign" data-v="run">Двигатель</button>
+      </div>
+      <h2>Режим проверки</h2>
+      <div class="seg">
+        <button type="button" data-k="mode" data-v="manual">Ручной (ползунки)</button>
+        <button type="button" data-k="mode" data-v="sim">Авто-езда</button>
+        <button type="button" data-k="mode" data-v="keys">Езда с клавиатуры</button>
+      </div>
+      <div class="pedals">
+        <button type="button" id="gas">Газ <kbd>↑</kbd></button>
+        <button type="button" id="brk">Тормоз <kbd>↓</kbd></button>
+      </div>
+      <h2>Тесты</h2>
+      <div class="seg">
+        <button type="button" id="sweep">Прогон стрелок</button>
+        <button type="button" id="ltest">Тест ламп</button>
+        <button type="button" id="rtrip">Сброс поездки</button>
+      </div>
+      <p class="note">Клавиши: <kbd>↑</kbd>/<kbd>↓</kbd> газ и тормоз, <kbd>Q</kbd>/<kbd>E</kbd> поворотники, <kbd>L</kbd> дальний, <kbd>P R N D 2 1</kbd> селектор, <kbd>M</kbd> страницы центрального экрана, <kbd>K</kbd> режим «только приборка».</p>
+    </div>
+
+    <div class="card">
+      <h2>Датчики</h2>
+      <div id="sl"></div>
+      <p class="note">В режимах езды обороты, давление масла, напряжение и наддув считает модель двигателя VQ30 с 4-ступенчатым автоматом.</p>
+    </div>
+
+    <div class="card">
+      <h2>Селектор АКПП</h2>
+      <div class="seg">
+        <button type="button" data-k="gear" data-v="P">P</button>
+        <button type="button" data-k="gear" data-v="R">R</button>
+        <button type="button" data-k="gear" data-v="N">N</button>
+        <button type="button" data-k="gear" data-v="D">D</button>
+        <button type="button" data-k="gear" data-v="2">2</button>
+        <button type="button" data-k="gear" data-v="1">1</button>
+      </div>
+      <h2>Лампы и указатели</h2>
+      <div class="seg" id="tg"></div>
+    </div>
+
+    <div class="card">
+      <h2>Оформление</h2>
+      <div class="seg">
+        <button type="button" data-k="theme" data-v="classic">Классика</button>
+        <button type="button" data-k="theme" data-v="sport">Спорт</button>
+        <button type="button" data-k="theme" data-v="prog">Прогрессив</button>
+      </div>
+      <h2>Центральный экран</h2>
+      <div class="seg">
+        <button type="button" data-k="page" data-v="trip">Поездка</button>
+        <button type="button" data-k="page" data-v="sens">Датчики</button>
+        <button type="button" data-k="page" data-v="car">Автомобиль</button>
+      </div>
+      <h2>Реальные данные</h2>
+      <div class="wsrow">
+        <input type="text" id="wsurl" value="ws://192.168.4.1:81" aria-label="Адрес WebSocket">
+        <button type="button" id="wsbtn">Подключить</button>
+      </div>
+      <p class="note" id="wsst">Контроллер (ESP32 / Arduino через Consult-адаптер) шлёт JSON, например <code>{"speed":87,"rpm":2400,"fuel":55,"coolant":90,"oil":3.1,"volt":14.1,"gear":"D","left":true}</code>. Из открытого локально файла работает и <code>window.cluster.set({...})</code>. На странице claude.ai внешние подключения заблокированы.</p>
+    </div>
+  </section>
+</main>
+
+<script>
+{
+const W=1920,H=720,PI=Math.PI,D2R=PI/180;
+const RED='#ff3b30',AMB='#ffb020',GRN='#2fd16a',BLU='#3b8cff';
+const THEMES={
+  classic:{acc:'#cfd6de',trail:null,needle:'#ff3b30',ring:'rgba(220,228,236,.25)'},
+  sport:{acc:'#ff2a2a',trail:'#ff2a2a',needle:'#ffffff',ring:'rgba(255,42,42,.55)'},
+  prog:{acc:'#3aa0ff',trail:'#2f8bff',needle:'#ffffff',ring:'rgba(58,160,255,.55)'}
+};
+const SENS=[
+  ['speed','Скорость','км/ч',0,260,1,0],
+  ['rpm','Обороты','об/мин',0,8000,50,0],
+  ['fuel','Топливо','%',0,100,1,0],
+  ['coolant','Темп. ОЖ','°C',40,130,1,0],
+  ['oil','Давл. масла','бар',0,8,.1,1],
+  ['volt','Напряжение','В',9,16,.1,1],
+  ['boost','Наддув','бар',-1,1,.05,2],
+  ['outside','За бортом','°C',-40,50,1,0]
+];
+const TOG=[
+  ['left','◀ Поворот',GRN],['right','Поворот ▶',GRN],['hazard','Аварийка',GRN],
+  ['low','Ближний',GRN],['high','Дальний',BLU],['cruise','Круиз',GRN],
+  ['park','Ручник',RED],['belt','Ремень',RED],['check','Check Engine',AMB],
+  ['abs','ABS',AMB],['airbag','Airbag',RED],
+  ['dFL','Дверь ПЛ',RED],['dFR','Дверь ПП',RED],['dRL','Дверь ЗЛ',RED],['dRR','Дверь ЗП',RED],['trunk','Багажник',RED]
+];
+const PAGES=['trip','sens','car'];
+
+let st={ign:'run',mode:'manual',theme:'prog',page:'trip',gear:'P',dg:0,
+  v:{speed:0,rpm:750,fuel:64,coolant:88,oil:2.4,volt:14.2,boost:-0.6,outside:12},
+  t:Object.fromEntries(TOG.map(x=>[x[0],false])),odo:184320.4,trip:0,tripTime:0,fuelUsed:0};
+const disp={...st.v};
+let sweepT=null,lampT=0,shiftT=0,ap={ph:0,t:0},keys={up:0,dn:0,thr:0,brk:0},ws=null;
+
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),stage=document.getElementById('stage');
+const $=id=>document.getElementById(id);
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+
+/* ---------- gauges ---------- */
+const A0=140*D2R,SW=260*D2R;
+const G=[
+  {cx:425,cy:362,r:292,max:260,maj:20,min:10,red:null,key:'speed'},
+  {cx:1495,cy:362,r:292,max:8000,maj:1000,min:250,red:6500,key:'rpm'}
+];
+const ang=(v,max)=>A0+SW*clamp(v/max,0,1);
+let face=null,faceKey='';
+
+function buildFace(){
+  const th=THEMES[st.theme],s=cv.width/W;
+  const c=document.createElement('canvas');c.width=cv.width;c.height=cv.height;
+  const x=c.getContext('2d');x.setTransform(s,0,0,s,0,0);
+  for(const g of G){
+    const {cx,cy,r}=g;
+    let rg=x.createRadialGradient(cx,cy,40,cx,cy,r+30);
+    rg.addColorStop(0,'rgba(255,255,255,.045)');rg.addColorStop(1,'rgba(255,255,255,0)');
+    x.fillStyle=rg;x.beginPath();x.arc(cx,cy,r+30,0,2*PI);x.fill();
+    let lg=x.createLinearGradient(cx,cy-r,cx,cy+r);
+    lg.addColorStop(0,'#d6dbe1');lg.addColorStop(.5,'#2b3036');lg.addColorStop(1,'#9aa1a9');
+    x.strokeStyle=lg;x.lineWidth=2.5;x.beginPath();x.arc(cx,cy,r+8,A0-.04,A0+SW+.04);x.stroke();
+    x.strokeStyle='rgba(255,255,255,.08)';x.lineWidth=1;x.beginPath();x.arc(cx,cy,r-36,A0,A0+SW);x.stroke();
+    if(g.red){x.strokeStyle='rgba(255,59,48,.55)';x.lineWidth=7;x.beginPath();x.arc(cx,cy,r-4,ang(g.red,g.max),A0+SW);x.stroke();}
+    for(let v=0;v<=g.max+1e-6;v+=g.min){
+      const a=ang(v,g.max),maj=v%g.maj===0,red=g.red&&v>=g.red;
+      const r1=r-2,r2=maj?r-30:r-16;
+      x.strokeStyle=red?RED:maj?'#eef1f4':'#6f777f';x.lineWidth=maj?3.5:2;x.lineCap='butt';
+      x.beginPath();x.moveTo(cx+Math.cos(a)*r1,cy+Math.sin(a)*r1);x.lineTo(cx+Math.cos(a)*r2,cy+Math.sin(a)*r2);x.stroke();
+      if(maj){
+        x.fillStyle=red?RED:'#e9edf1';x.font='300 40px "Inter Tight",sans-serif';x.textAlign='center';x.textBaseline='middle';
+        const rr=r-64;x.fillText(g.key==='rpm'?v/1000:v,cx+Math.cos(a)*rr,cy+Math.sin(a)*rr);
+      }
+    }
+    rg=x.createRadialGradient(cx,cy-30,10,cx,cy,104);
+    rg.addColorStop(0,'#1a1f25');rg.addColorStop(1,'#06080a');
+    x.fillStyle=rg;x.beginPath();x.arc(cx,cy,100,0,2*PI);x.fill();
+    x.strokeStyle='rgba(255,255,255,.12)';x.lineWidth=2;x.stroke();
+    x.strokeStyle=th.ring;x.lineWidth=1.5;x.beginPath();x.arc(cx,cy,106,0,2*PI);x.stroke();
+    for(let i=0;i<12;i++){
+      const a=(128-i*76/11.5)*D2R;
+      x.strokeStyle='#22272d';x.lineWidth=10;x.beginPath();x.arc(cx,cy,r-26,a-2.6*D2R,a+2.6*D2R);x.stroke();
+    }
+    x.fillStyle='#8b939c';x.font='400 20px "Inter Tight",sans-serif';x.textAlign='center';x.textBaseline='middle';
+    const e=137*D2R,f=43*D2R,rr=r-26;
+    const lab=g.key==='speed'?['0','1/1']:['C','H'];
+    x.fillText(lab[0],cx+Math.cos(e)*rr-14,cy+Math.sin(e)*rr+4);
+    x.fillText(lab[1],cx+Math.cos(f)*rr+16,cy+Math.sin(f)*rr+4);
+    icon(x,g.key==='speed'?'fuel':'coolant',cx,cy+r-66,1.15,'#6f777f');
+    x.fillStyle='#8b939c';x.font='400 20px "Inter Tight",sans-serif';
+    x.fillText(g.key==='speed'?'км/ч':'×1000 об/мин',cx,cy+150);
+  }
+  x.font='500 18px "Inter Tight",sans-serif';x.fillStyle='#3b4148';x.textAlign='center';
+  x.fillText('GLORIA',W/2,700);
+  face=c;faceKey=st.theme+cv.width;
+}
+
+/* ---------- icons ---------- */
+const IC={
+  turnL:{f:['M2 12L10 4V8.5H21V15.5H10V20Z']},
+  turnR:{f:['M22 12L14 4V8.5H3V15.5H14V20Z']},
+  low:{s:['M11 5c6.5 0 9.5 3.2 9.5 7s-3 7-9.5 7z','M2.5 7.5l5 2','M2.5 11.5l5 2','M2.5 15.5l5 2']},
+  high:{s:['M11 5c6.5 0 9.5 3.2 9.5 7s-3 7-9.5 7z','M2.5 7h5.5','M2.5 10.3h5.5','M2.5 13.7h5.5','M2.5 17h5.5']},
+  cruise:{s:['M4 17a8 8 0 1 1 16 0','M12 17l4.5-5.5','M2 20h20']},
+  brake:{s:['M12 6a6 6 0 1 0 .01 0','M5 6.5a8.5 8.5 0 0 0 0 11','M19 6.5a8.5 8.5 0 0 1 0 11','M12 8.8v3.8'],f:['M11 14.4h2v2h-2z']},
+  abs:{s:['M5 6.5a8.5 8.5 0 0 0 0 11','M19 6.5a8.5 8.5 0 0 1 0 11','M12 4.5a7.5 7.5 0 1 0 .01 0'],t:'ABS'},
+  battery:{s:['M3 8h18v11H3z','M6.5 8V5.5h3V8','M14.5 8V5.5h3V8','M6 13.5h4','M14 13.5h4','M16 11.5v4']},
+  oil:{s:['M2 9.5h4','M6 10h7.5l3.5-2.5 5 1.5-7 8H6z'],f:['M21 13.5c.8 1.2 1.2 1.8 1.2 2.4a1.2 1.2 0 0 1-2.4 0c0-.6.4-1.2 1.2-2.4z']},
+  check:{s:['M4 10h3V7.5h7l2 2h2.5V12H21v4h-2.5v2.5H10l-2-2H4z','M2 11v4','M9 5h4','M11 5v2.5']},
+  coolant:{s:['M12 3v10.5','M12 5.5h3','M12 8.5h3','M12 11.5h3','M3 21q2.25-1.5 4.5 0t4.5 0 4.5 0 4.5 0'],f:['M12 13.5a2.8 2.8 0 1 0 .01 0']},
+  fuel:{s:['M4 21V4.5h9V21','M2.5 21h12','M13 9h2.5a1 1 0 0 1 1 1v7a1.5 1.5 0 0 0 3 0V8L17 5.5'],f:['M6 6.5h5v4H6z']},
+  belt:{s:['M6 21v-8.5a3.5 3.5 0 0 1 6-2.5l2.5 11','M5.5 8l11 10'],f:['M9 2.5a2 2 0 1 0 .01 0']},
+  airbag:{s:['M8 21v-7a3 3 0 0 1 6 0l1 4h4'],f:['M10 4a2 2 0 1 0 .01 0','M18.5 7a3.5 3.5 0 1 0 .01 0']},
+  door:{s:['M6 3h9l3.5 4.5V21H6z','M6 11.5h12.5'],f:['M13.5 14h2.5v1.6h-2.5z']}
+};
+for(const k in IC){const o=IC[k];o.F=(o.f||[]).map(p=>new Path2D(p));o.S=(o.s||[]).map(p=>new Path2D(p));}
+function icon(x,k,cx,cy,sc,col,glow){
+  const o=IC[k];x.save();x.translate(cx-12*sc,cy-12*sc);x.scale(sc,sc);
+  x.fillStyle=x.strokeStyle=col;x.lineWidth=1.7;x.lineJoin='round';x.lineCap='round';
+  if(glow){x.shadowColor=col;x.shadowBlur=12;}
+  o.F.forEach(p=>x.fill(p));o.S.forEach(p=>x.stroke(p));
+  if(o.t){x.font='600 5.6px "Inter Tight",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(o.t,12,12.3);}
+  x.restore();
+}
+
+/* ---------- state helpers ---------- */
+function targets(){
+  const v={...st.v};
+  if(st.ign!=='run'){v.rpm=0;v.oil=0;v.boost=0;v.volt=st.ign==='on'?12.4:0;}
+  if(st.ign==='off'){v.speed=0;v.fuel=0;v.coolant=40;}
+  return v;
+}
+function lamps(v,now){
+  const t=st.t,on=st.ign!=='off',blink=(now%0.8)<0.45,test=now<lampT;
+  const L={
+    turnL:on&&(t.left||t.hazard)&&blink, turnR:on&&(t.right||t.hazard)&&blink,
+    low:on&&t.low, high:on&&t.high, cruise:on&&t.cruise&&st.ign==='run',
+    brake:on&&t.park, abs:on&&(t.abs||st.ign==='on'), battery:on&&(st.ign==='on'||v.volt<12.2),
+    oil:on&&(st.ign==='on'||v.oil<0.4), check:on&&(t.check||st.ign==='on'),
+    coolant:on&&v.coolant>112, fuel:on&&v.fuel<12, belt:on&&t.belt, airbag:on&&t.airbag,
+    door:on&&(t.dFL||t.dFR||t.dRL||t.dRR||t.trunk)
+  };
+  if(test&&on)for(const k in L)L[k]=true;
+  return L;
+}
+function message(v){
+  const t=st.t;
+  if(st.ign==='off')return null;
+  if(v.coolant>112)return['Перегрев двигателя — остановитесь',RED];
+  if(st.ign==='run'&&v.oil<0.4)return['Низкое давление масла',RED];
+  if(st.ign==='run'&&v.volt<12.2)return['Нет зарядки аккумулятора',RED];
+  if(t.park&&v.speed>5)return['Отпустите стояночный тормоз',RED];
+  if(t.dFL||t.dFR||t.dRL||t.dRR||t.trunk)return[t.trunk&&!(t.dFL||t.dFR||t.dRL||t.dRR)?'Открыт багажник':'Открыта дверь',RED];
+  if(v.fuel<12)return['Мало топлива — заправьтесь',AMB];
+  if(t.belt&&v.speed>10)return['Пристегните ремень',RED];
+  if(v.outside<=3)return['Возможна гололедица',AMB];
+  return null;
+}
+
+/* ---------- physics (VQ30 + 4AT) ---------- */
+const RAT=[2.785,1.545,1.0,0.694],FD=3.692,RW=0.326,IDLE=720;
+const torque=r=>r<300?0:r<4000?300*(0.72+0.28*r/4000):300*Math.max(0.3,1-(r-4000)/5500);
+const PH=[[3,0,1],[9,.42,0],[6,.2,0],[7,.85,0],[6,.24,0],[-1,0,.45],[2.5,0,1]];
+function physics(dt){
+  const v=st.v,run=st.ign==='run';
+  if(st.mode==='manual'){return;}
+  let thr,brk;
+  if(st.mode==='sim'){
+    ap.t+=dt;const p=PH[ap.ph];
+    if((p[0]>0&&ap.t>p[0])||(p[0]<0&&v.speed<1)){ap.ph=(ap.ph+1)%PH.length;ap.t=0;}
+    thr=PH[ap.ph][1];brk=PH[ap.ph][2];
+  }else{
+    keys.thr+=((keys.up?1:0)-keys.thr)*Math.min(1,dt*4);
+    keys.brk+=((keys.dn?1:0)-keys.brk)*Math.min(1,dt*6);
+    thr=keys.thr;brk=keys.brk;
+  }
+  if(!run)thr=0;
+  const g=st.gear,drive=run&&'DR21'.includes(g);
+  const maxg=g==='D'?3:g==='2'?1:0;
+  if(st.dg>maxg)st.dg=maxg;
+  const ratio=g==='R'?2.27:RAT[st.dg];
+  let ms=v.speed/3.6;
+  const wr=ms/(2*PI*RW)*60*ratio*FD;
+  let rt=!run?0:drive?Math.max(wr,IDLE+thr*2300*Math.max(0,1-ms/9)):IDLE+thr*5800;
+  if(rt>6700)rt=6700-Math.random()*300;
+  v.rpm+=(rt-v.rpm)*Math.min(1,dt*7);
+  let a=-(0.1+0.00042*ms*ms)-brk*9-(st.t.park?1.5:0);
+  if(drive)a+=thr*torque(v.rpm)*ratio*FD*0.86/RW/1650*(v.rpm>6600?0.25:1);
+  ms=Math.max(0,ms+a*dt);if(g==='R')ms=Math.min(ms,7);
+  shiftT-=dt;
+  if((g==='D'||g==='2')&&shiftT<=0){
+    if(st.dg<maxg&&wr>2000+thr*4300){st.dg++;shiftT=.7;}
+    else if(st.dg>0&&wr<900+thr*1800){st.dg--;shiftT=.7;}
+  }
+  if(ms<0.3&&thr<0.05&&g!=='2'&&g!=='1')st.dg=0;
+  v.speed=ms*3.6;
+  const warm=run?88+thr*4:Math.max(v.outside,40);
+  v.coolant+=(warm-v.coolant)*dt*0.03;
+  v.oil=run?Math.min(5.6,1.1+v.rpm/1500)*(v.coolant<60?1.15:1):0;
+  v.volt=run?14.15+Math.sin(performance.now()/700)*0.05:12.4;
+  const bt=run?-0.65+thr*clamp((v.rpm-1800)/2600,0,1)*1.25:0;
+  v.boost+=(Math.min(0.6,bt)-v.boost)*Math.min(1,dt*3);
+  if(run){
+    const lph=0.7+(v.rpm/1000)*(0.4+thr*3.2);
+    st.fuelUsed+=lph/3600*dt;v.fuel=Math.max(0,v.fuel-lph/3600*dt/70*100);
+  }
+}
+
+/* ---------- drawing ---------- */
+function rrect(x,X,Y,w,h,r){x.beginPath();x.roundRect?x.roundRect(X,Y,w,h,r):x.rect(X,Y,w,h);}
+function txt(s,X,Y,font,col,al='center',bl='middle'){ctx.font=font;ctx.fillStyle=col;ctx.textAlign=al;ctx.textBaseline=bl;ctx.fillText(s,X,Y);}
+const fmt=(n,d=0)=>n.toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d});
+
+function drawGauge(g,val,th,now){
+  const {cx,cy,r}=g,a=ang(val,g.max);
+  ctx.save();
+  ctx.lineCap='butt';
+  ctx.strokeStyle=th.ring;ctx.lineWidth=3;ctx.shadowColor=th.acc;ctx.shadowBlur=18;
+  ctx.beginPath();ctx.arc(cx,cy,r+15,A0,A0+SW);ctx.stroke();
+  ctx.shadowBlur=0;
+  if(th.trail&&a>A0+.002){
+    let st2=th.trail;
+    if(ctx.createConicGradient){
+      st2=ctx.createConicGradient(A0,cx,cy);
+      const f=(a-A0)/(2*PI);
+      st2.addColorStop(0,'rgba(0,0,0,0)');st2.addColorStop(Math.max(.001,f*0.4),th.trail+'22');st2.addColorStop(f,th.trail+'cc');st2.addColorStop(Math.min(1,f+.001),'rgba(0,0,0,0)');
+    }
+    ctx.strokeStyle=st2;ctx.lineWidth=30;ctx.beginPath();ctx.arc(cx,cy,r-17,A0,a);ctx.stroke();
+  }
+  const c=Math.cos(a),s=Math.sin(a),px=-s,py=c,r0=104,r1=r-4;
+  ctx.fillStyle=th.needle;ctx.shadowColor=th.needle===RED?RED:th.acc;ctx.shadowBlur=22;
+  ctx.beginPath();
+  ctx.moveTo(cx+c*r0+px*5,cy+s*r0+py*5);ctx.lineTo(cx+c*r1+px*1.6,cy+s*r1+py*1.6);
+  ctx.lineTo(cx+c*r1-px*1.6,cy+s*r1-py*1.6);ctx.lineTo(cx+c*r0-px*5,cy+s*r0-py*5);ctx.closePath();ctx.fill();
+  ctx.restore();
+}
+function drawSub(g,frac,warn){
+  const {cx,cy,r}=g,n=Math.round(clamp(frac,0,1)*12);
+  for(let i=0;i<n;i++){
+    const a=(128-i*76/11.5)*D2R;
+    ctx.strokeStyle=warn||'#e9edf1';ctx.lineWidth=10;ctx.beginPath();ctx.arc(cx,cy,r-26,a-2.6*D2R,a+2.6*D2R);ctx.stroke();
+  }
+}
+function bar(X,Y,w,lab,val,min,max,unit,d,col){
+  txt(lab,X,Y,'400 19px "Inter Tight",sans-serif','#8b939c','left');
+  txt(fmt(val,d)+' '+unit,X+w,Y,'500 21px "Inter Tight",sans-serif','#e9edf1','right');
+  ctx.fillStyle='#22272d';rrect(ctx,X,Y+16,w,6,3);ctx.fill();
+  ctx.fillStyle=col;rrect(ctx,X,Y+16,Math.max(6,w*clamp((val-min)/(max-min),0,1)),6,3);ctx.fill();
+}
+function drawCenter(v,th,now,L){
+  const X=772,Y=112,w=376,h=520,cx=W/2;
+  let lg=ctx.createLinearGradient(0,Y,0,Y+h);lg.addColorStop(0,'#11151a');lg.addColorStop(1,'#07080a');
+  ctx.fillStyle=lg;rrect(ctx,X,Y,w,h,26);ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.07)';ctx.lineWidth=1.5;ctx.stroke();
+  const d=new Date();
+  txt(String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'),X+w-26,Y+36,'400 26px "Inter Tight",sans-serif','#e9edf1','right');
+  txt((v.outside>0?'+':'')+fmt(v.outside)+' °C',X+26,Y+36,'400 26px "Inter Tight",sans-serif',v.outside<=3?'#8fc8ff':'#e9edf1','left');
+  const gears=['P','R','N','D','2','1'];
+  gears.forEach((gname,i)=>{
+    const gx=cx+(i-2.5)*44,act=st.gear===gname;
+    txt(gname,gx,Y+92,act?'600 32px "Inter Tight",sans-serif':'400 26px "Inter Tight",sans-serif',act?'#fff':'#4a5159');
+    if(act){ctx.fillStyle=th.acc;rrect(ctx,gx-12,Y+114,24,3,1.5);ctx.fill();}
+  });
+  ctx.strokeStyle='rgba(255,255,255,.07)';ctx.beginPath();ctx.moveTo(X+24,Y+140);ctx.lineTo(X+w-24,Y+140);ctx.stroke();
+  const names={trip:'Поездка',sens:'Датчики',car:'Автомобиль'};
+  txt(names[st.page],X+26,Y+172,'500 22px "Inter Tight",sans-serif',th.acc==='#cfd6de'?'#fff':th.acc,'left');
+  PAGES.forEach((p,i)=>{ctx.fillStyle=p===st.page?'#e9edf1':'#3b4148';ctx.beginPath();ctx.arc(X+w-60+i*16,Y+172,4,0,2*PI);ctx.fill();});
+  const top=Y+210;
+  if(st.page==='trip'){
+    const avg=st.trip>0.2?st.fuelUsed/st.trip*100:null;
+    const range=v.fuel*0.7/(avg||11.5)*100;
+    const tm=Math.floor(st.tripTime/60);
+    const cells=[['Пробег',fmt(st.trip,1),'км'],['Время',Math.floor(tm/60)+':'+String(tm%60).padStart(2,'0'),'ч:мин'],
+      ['Ср. расход',avg?fmt(avg,1):'—','л/100 км'],['Запас хода',fmt(range),'км']];
+    cells.forEach((c,i)=>{
+      const cx2=X+26+(i%2)*170,cy2=top+Math.floor(i/2)*112;
+      txt(c[0],cx2,cy2,'400 19px "Inter Tight",sans-serif','#8b939c','left');
+      txt(c[1],cx2,cy2+42,'300 46px "Inter Tight",sans-serif','#fff','left');
+      txt(c[2],cx2,cy2+78,'400 17px "Inter Tight",sans-serif','#6f777f','left');
+    });
+  }else if(st.page==='sens'){
+    const bw=w-52,c2=v.coolant>112?RED:'#e9edf1';
+    bar(X+26,top,bw,'Давление масла',v.oil,0,8,'бар',1,v.oil<0.4&&st.ign==='run'?RED:'#e9edf1');
+    bar(X+26,top+44,bw,'Напряжение',v.volt,9,16,'В',1,v.volt<12.2&&st.ign!=='off'?RED:'#e9edf1');
+    bar(X+26,top+88,bw,'Наддув',v.boost,-1,1,'бар',2,v.boost>0?th.acc:'#e9edf1');
+    bar(X+26,top+132,bw,'Охлаждающая жидкость',v.coolant,40,130,'°C',0,c2);
+    bar(X+26,top+176,bw,'Топливо',v.fuel,0,100,'%',0,v.fuel<12?AMB:'#e9edf1');
+  }else{
+    const t=st.t,bx=cx-50,by=top-12,bw=100,bh=172;
+    ctx.strokeStyle='#9aa3ad';ctx.lineWidth=2.5;rrect(ctx,bx,by,bw,bh,[34,34,22,22]);ctx.stroke();
+    ctx.fillStyle='#1d232a';
+    ctx.beginPath();ctx.moveTo(bx+14,by+50);ctx.lineTo(bx+bw-14,by+50);ctx.lineTo(bx+bw-22,by+76);ctx.lineTo(bx+22,by+76);ctx.closePath();ctx.fill();
+    ctx.beginPath();ctx.moveTo(bx+22,by+132);ctx.lineTo(bx+bw-22,by+132);ctx.lineTo(bx+bw-14,by+148);ctx.lineTo(bx+14,by+148);ctx.closePath();ctx.fill();
+    const doors=[['dFL',bx,by+58,-1],['dRL',bx,by+102,-1],['dFR',bx+bw,by+58,1],['dRR',bx+bw,by+102,1]];
+    for(const [k,hx,hy,sd] of doors){
+      ctx.strokeStyle=t[k]?RED:'#9aa3ad';ctx.lineWidth=t[k]?5:2.5;
+      ctx.beginPath();ctx.moveTo(hx,hy);
+      if(t[k])ctx.lineTo(hx+sd*30,hy+30);else ctx.lineTo(hx,hy+40);
+      ctx.stroke();
+    }
+    if(t.trunk){ctx.strokeStyle=RED;ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(bx+16,by+bh+2);ctx.lineTo(bx+bw-16,by+bh+2);ctx.stroke();}
+    ['low','high'].forEach(k=>{if(t[k]&&st.ign!=='off'){ctx.fillStyle=k==='high'?BLU:'#e9edf1';ctx.globalAlpha=.25;ctx.beginPath();ctx.moveTo(bx+20,by);ctx.lineTo(bx-10,by-(k==='high'?60:36));ctx.lineTo(bx+bw+10,by-(k==='high'?60:36));ctx.lineTo(bx+bw-20,by);ctx.fill();ctx.globalAlpha=1;}});
+    const open=[['dFL','ПЛ'],['dFR','ПП'],['dRL','ЗЛ'],['dRR','ЗП'],['trunk','багажник']].filter(x=>t[x[0]]).map(x=>x[1]);
+    txt(open.length?'Открыто: '+open.join(', '):'Все двери закрыты',cx,by+bh+26,'400 19px "Inter Tight",sans-serif',open.length?RED:'#8b939c');
+  }
+  const m=message(v);
+  if(m&&(now%3)<2.4){
+    ctx.fillStyle=m[1]===RED?'rgba(255,59,48,.16)':'rgba(255,176,32,.16)';rrect(ctx,X+16,Y+h-104,w-32,44,12);ctx.fill();
+    txt(m[0],cx,Y+h-82,'500 20px "Inter Tight",sans-serif',m[1]);
+  }
+  txt('Одометр',X+26,Y+h-30,'400 18px "Inter Tight",sans-serif','#6f777f','left');
+  txt(fmt(Math.floor(st.odo))+' км',X+w-26,Y+h-30,'400 22px "Inter Tight",sans-serif','#c9ced5','right');
+}
+function draw(now){
+  const th=THEMES[st.theme],s=cv.width/W;
+  if(!face||faceKey!==st.theme+cv.width)buildFace();
+  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,cv.width,cv.height);
+  const off=st.ign==='off';
+  ctx.globalAlpha=off?0.14:1;ctx.drawImage(face,0,0);ctx.globalAlpha=1;
+  ctx.setTransform(s,0,0,s,0,0);
+  let v={...disp};
+  if(sweepT!==null){
+    const p=(now-sweepT)/1.7,f=p<.5?1-(1-p*2)**3:p<1?1-((p-.5)*2)**3:0;
+    if(p>=1)sweepT=null;else v={...v,speed:f*260,rpm:f*8000,fuel:f*100,coolant:40+f*90};
+  }
+  if(off)return;
+  drawGauge(G[0],v.speed,th,now);drawGauge(G[1],v.rpm,th,now);
+  drawSub(G[0],v.fuel/100,v.fuel<12?AMB:null);
+  drawSub(G[1],(v.coolant-50)/80,v.coolant>112?RED:null);
+  txt(fmt(Math.round(v.speed)),G[0].cx,G[0].cy-4,'200 84px "Inter Tight",sans-serif','#fff');
+  const gtxt=st.gear==='D'&&st.mode!=='manual'?'D'+(st.dg+1):st.gear;
+  txt(gtxt,G[1].cx,G[1].cy-4,'200 84px "Inter Tight",sans-serif','#fff');
+  const L=lamps(v,now);
+  drawCenter(v,th,now,L);
+  const topRow=[['turnL',690,GRN],['low',880,GRN],['high',960,BLU],['cruise',1040,GRN],['turnR',1230,GRN]];
+  for(const [k,x,c] of topRow)icon(ctx,k,x,58,1.75,L[k]?c:'rgba(255,255,255,.06)',L[k]);
+  const bot=[['brake',RED],['abs',AMB],['battery',RED],['oil',RED],['check',AMB],['coolant',RED],['fuel',AMB],['belt',RED],['airbag',RED],['door',RED]];
+  bot.forEach(([k,c],i)=>icon(ctx,k,W/2+(i-4.5)*60,664,1.45,L[k]?c:'rgba(255,255,255,.06)',L[k]));
+}
+
+/* ---------- loop ---------- */
+let last=performance.now(),uiT=0;
+function frame(t){
+  const dt=Math.min(.05,(t-last)/1000);last=t;
+  physics(dt);
+  const tg=targets();
+  for(const k in tg){const rate=k==='rpm'?14:k==='speed'?9:3;disp[k]+=(tg[k]-disp[k])*Math.min(1,dt*rate);}
+  if(st.ign!=='off'){st.odo+=disp.speed/3600*dt;st.trip+=disp.speed/3600*dt;if(disp.speed>0.5)st.tripTime+=dt;
+    if(st.mode==='manual'&&st.ign==='run')st.fuelUsed+=(0.7+disp.rpm/1000*0.9)/3600*dt;}
+  draw(t/1000);
+  uiT+=dt;if(uiT>.12){uiT=0;syncUI();}
+  requestAnimationFrame(frame);
+}
+
+/* ---------- sizing ---------- */
+function resize(){
+  const r=stage.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1);
+  const sc=Math.min(r.width/W,r.height/H);
+  cv.style.width=W*sc+'px';cv.style.height=H*sc+'px';
+  cv.width=Math.round(W*sc*dpr);cv.height=Math.round(H*sc*dpr);face=null;
+}
+const ro=new ResizeObserver(resize);ro.observe(stage);
+
+/* ---------- UI ---------- */
+$('sl').innerHTML=SENS.map(([k,l,u,mn,mx,sp])=>`<div class="row" id="r-${k}"><label for="s-${k}">${l}</label><input type="range" id="s-${k}" min="${mn}" max="${mx}" step="${sp}"><output id="o-${k}"></output></div>`).join('');
+$('tg').innerHTML=TOG.map(([k,l,c])=>`<button type="button" class="lamp" id="t-${k}" style="--lc:${c}">${l}</button>`).join('');
+SENS.forEach(([k,,u,,,,d])=>{
+  $('s-'+k).addEventListener('input',e=>{st.v[k]=+e.target.value;if(k==='speed'&&st.mode!=='manual')st.v.speed=+e.target.value;$('o-'+k).textContent=fmt(+e.target.value,d)+' '+u;save();});
+});
+TOG.forEach(([k])=>$('t-'+k).addEventListener('click',()=>toggle(k)));
+function toggle(k){
+  st.t[k]=!st.t[k];
+  if(k==='left'&&st.t.left)st.t.right=false;
+  if(k==='right'&&st.t.right)st.t.left=false;
+  syncUI();save();
+}
+function setK(k,v){
+  const prev=st[k];st[k]=v;
+  if(k==='ign'){
+    if(prev==='off'&&v!=='off'){sweepT=performance.now()/1000;lampT=performance.now()/1000+2.2;}
+    if(v==='run'&&prev!=='run'&&st.mode==='manual'&&st.v.rpm<IDLE)st.v.rpm=IDLE;
+  }
+  if(k==='mode'){
+    if(v==='sim'){st.gear='D';st.ign='run';st.t.park=false;ap={ph:0,t:0};}
+    if(v!=='manual'&&st.ign==='off')st.ign='run';
+  }
+  if(k==='gear'&&st.mode==='manual'&&v!=='D')st.dg=0;
+  syncUI();save();
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)setK(b.dataset.k,b.dataset.v);});
+function syncUI(){
+  document.querySelectorAll('[data-k]').forEach(b=>b.classList.toggle('on',st[b.dataset.k]===b.dataset.v));
+  TOG.forEach(([k])=>$('t-'+k).classList.toggle('on',!!st.t[k]));
+  const sim=st.mode!=='manual';
+  SENS.forEach(([k,,u,,,,d])=>{
+    const i=$('s-'+k);
+    $('r-'+k).classList.toggle('lock',sim&&['rpm','oil','volt','boost'].includes(k));
+    if(document.activeElement!==i){i.value=st.v[k];$('o-'+k).textContent=fmt(+st.v[k],d)+' '+u;}
+  });
+  $('gas').classList.toggle('on',!!keys.up);$('brk').classList.toggle('on',!!keys.dn);
+  document.documentElement.style.setProperty('--acc',THEMES[st.theme].acc==='#cfd6de'?'#9fb3c8':THEMES[st.theme].acc);
+}
+$('sweep').onclick=()=>{sweepT=performance.now()/1000;};
+$('ltest').onclick=()=>{lampT=performance.now()/1000+2.5;};
+$('rtrip').onclick=()=>{st.trip=0;st.tripTime=0;st.fuelUsed=0;save();};
+function pedal(id,key){
+  const b=$(id),on=e=>{e.preventDefault();if(st.mode==='manual')setK('mode','keys');if(st.mode==='sim')setK('mode','keys');keys[key]=1;b.setPointerCapture?.(e.pointerId);},off=()=>{keys[key]=0;};
+  b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);
+}
+pedal('gas','up');pedal('brk','dn');
+addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT'&&e.target.type==='text')return;
+  const k=e.key;
+  if(k==='ArrowUp'||k==='ArrowDown'){e.preventDefault();if(st.mode!=='keys')setK('mode','keys');keys[k==='ArrowUp'?'up':'dn']=1;}
+  else if(k==='q'||k==='Q'||k==='й'||k==='Й')toggle('left');
+  else if(k==='e'||k==='E'||k==='у'||k==='У')toggle('right');
+  else if(k==='l'||k==='L'||k==='д'||k==='Д')toggle('high');
+  else if(k==='m'||k==='M'||k==='ь'||k==='Ь')setK('page',PAGES[(PAGES.indexOf(st.page)+1)%3]);
+  else if(k==='k'||k==='K'||k==='л'||k==='Л')document.body.classList.toggle('kiosk');
+  else if(k==='Escape')document.body.classList.remove('kiosk');
+  else if('PRND21'.includes(k.toUpperCase())&&k.length===1&&!e.ctrlKey&&!e.metaKey)setK('gear',k.toUpperCase());
+});
+addEventListener('keyup',e=>{if(e.key==='ArrowUp')keys.up=0;if(e.key==='ArrowDown')keys.dn=0;});
+$('fs').onclick=async()=>{try{await stage.requestFullscreen();}catch(err){document.body.classList.add('kiosk');}};
+$('kiosk').onclick=()=>document.body.classList.toggle('kiosk');
+stage.addEventListener('dblclick',()=>document.body.classList.remove('kiosk'));
+
+/* ---------- external data ---------- */
+function applyData(o){
+  if(!o||typeof o!=='object')return;
+  if(st.mode!=='manual')st.mode='manual';
+  for(const [k] of SENS)if(typeof o[k]==='number'&&isFinite(o[k]))st.v[k]=o[k];
+  if(typeof o.gear==='string'&&'PRND21'.includes(o.gear)&&o.gear.length===1)st.gear=o.gear;
+  if(['off','on','run'].includes(o.ign))st.ign=o.ign;
+  for(const [k] of TOG)if(typeof o[k]==='boolean')st.t[k]=o[k];
+}
+window.cluster={set:applyData,state:st};
+addEventListener('message',e=>{if(e.data&&e.data.cluster)applyData(e.data.cluster);});
+$('wsbtn').onclick=()=>{
+  try{
+    if(ws){ws.close();ws=null;$('wsbtn').textContent='Подключить';return;}
+    ws=new WebSocket($('wsurl').value.trim());
+    ws.onopen=()=>{$('wsst').textContent='Подключено: данные идут с контроллера.';$('wsbtn').textContent='Отключить';};
+    ws.onmessage=m=>{try{applyData(JSON.parse(m.data));}catch(_){}};
+    ws.onerror=()=>{$('wsst').textContent='Не удалось подключиться. Откройте файл локально и проверьте адрес контроллера.';};
+    ws.onclose=()=>{ws=null;$('wsbtn').textContent='Подключить';};
+  }catch(err){$('wsst').textContent='Подключение заблокировано: '+err.message;}
+};
+
+/* ---------- persistence across reloads ---------- */
+function save(){}
+function start(d){
+  if(d&&d.st){Object.assign(st,d.st);st.v={...st.v,...d.st.v};st.t={...st.t,...d.st.t};Object.assign(disp,st.v);}
+  window.claude?.hot?.snapshot?.(()=>({st}));
+  syncUI();resize();
+  Promise.all(['200','300','400','500','600'].map(w=>document.fonts?.load(w+' 20px "Inter Tight",sans-serif','Ая0'))).then(()=>{face=null;}).catch(()=>{});
+  sweepT=performance.now()/1000+0.3;lampT=performance.now()/1000+2.2;
+  requestAnimationFrame(frame);
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
