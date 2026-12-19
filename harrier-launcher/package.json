@@ -1,6 +1,6 @@
 {
   "name": "harrier-launcher",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "description": "Toyota Harrier 1999 — Smart Car Launcher (браузерный прототип + Android WebView)",
   "scripts": {

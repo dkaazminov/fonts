@@ -117,11 +117,12 @@ public class ClimateReader extends AccessibilityService {
     }
 
     private static void collect(AccessibilityNodeInfo n, List<Item> out, int depth) {
-        if (n == null || depth > 25 || out.size() > 200) return;
+        if (n == null || depth > 25 || out.size() > 260) return;
         CharSequence t = n.getText();
         if (TextUtils.isEmpty(t)) t = n.getContentDescription();
         String id = n.getViewIdResourceName();
-        if (!TextUtils.isEmpty(t) || n.isCheckable() || n.isSelected() || (id != null && FAN_ID.matcher(id).find())) {
+        // всё с текстом, отметкой или id: значки панели (вентилятор, обдув, рециркуляция) — это картинки с id
+        if (!TextUtils.isEmpty(t) || n.isCheckable() || n.isSelected() || id != null) {
             Item it = new Item();
             it.text = t == null ? "" : t.toString().trim();
             it.id = id == null ? "" : id.replaceAll("^.*:id/", "");
@@ -161,6 +162,64 @@ public class ClimateReader extends AccessibilityService {
         return d >= 15 && d <= 33 ? d : null;
     }
 
+    private static final Pattern ID_FAN = Pattern.compile("fan|wind|blow(er)?_?(level|speed|lv)|speed|level|feng", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ID_FACE = Pattern.compile("face|head|body|upper|chest|front_blow", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ID_FEET = Pattern.compile("foot|feet|leg|down|lower", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ID_WIN = Pattern.compile("window|windshield|glass|defog|defrost_front|front_defrost|demist", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ID_RECIRC = Pattern.compile("cycle|circ|loop|inner|inside|in_out|recirc", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ID_OUTER = Pattern.compile("outer|outside|fresh|out_loop|loop_out", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ID_REAR = Pattern.compile("rear", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ID_MAX = Pattern.compile("max|front_?(frost|defrost|heat)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ID_NUM = Pattern.compile("^(.*?)_?(\\d{1,2})$");
+
+    /** «Горит» ли значок: отмечен прошивкой, иначе — просто показан. */
+    private static boolean lit(Item it, boolean stateful) { return stateful ? (it.selected || it.checked) : it.visible; }
+
+    /**
+     * Значки без текста (вентилятор, режим обдува, рециркуляция, обогрев стёкол): разбор по id элементов.
+     * У разных прошивок id разные — что не распознано, остаётся null и в лаунчере не показывается.
+     */
+    private static void iconStates(List<Item> items, JSONObject o) throws Exception {
+        boolean stateful = false;
+        for (Item it : items) if (it.visible && (it.selected || it.checked)) stateful = true;
+        // вентилятор: полоски с номерами в id (wind_1..wind_7) — сколько горит
+        java.util.Map<String, int[]> groups = new java.util.HashMap<>();
+        for (Item it : items) {
+            if (it.id.isEmpty()) continue;
+            Matcher m = ID_NUM.matcher(it.id);
+            if (!m.matches() || !ID_FAN.matcher(m.group(1)).find()) continue;
+            int[] g = groups.get(m.group(1));
+            if (g == null) { g = new int[2]; groups.put(m.group(1), g); }
+            g[0]++;
+            if (lit(it, stateful)) g[1]++;
+        }
+        for (int[] g : groups.values()) if (g[0] >= 4 && !o.has("fan")) o.put("fan", g[1]);
+        // режим обдува: какие зоны горят
+        Boolean face = null, feet = null, win = null, recirc = null, rear = null, max = null;
+        for (Item it : items) {
+            if (it.id.isEmpty() || !it.text.isEmpty() && parseTemp(it.text) != null) continue;
+            String id = it.id;
+            boolean on = lit(it, stateful);
+            if (ID_REAR.matcher(id).find()) { rear = or(rear, on); continue; }
+            if (ID_MAX.matcher(id).find()) { max = or(max, on); continue; }
+            if (ID_OUTER.matcher(id).find()) { if (on) recirc = Boolean.FALSE; continue; }
+            if (ID_RECIRC.matcher(id).find()) { if (recirc == null || on) recirc = on; continue; }
+            if (ID_WIN.matcher(id).find()) win = or(win, on);
+            if (ID_FACE.matcher(id).find()) face = or(face, on);
+            if (ID_FEET.matcher(id).find()) feet = or(feet, on);
+        }
+        if (face != null || feet != null || win != null) {
+            boolean f = face == Boolean.TRUE, l = feet == Boolean.TRUE, w = win == Boolean.TRUE;
+            String mode = w && !f && !l ? "def" : w && l ? "feetdef" : f && l ? "bilevel" : l ? "feet" : f ? "face" : null;
+            if (mode != null) o.put("mode", mode);
+        }
+        if (recirc != null) o.put("recirc", recirc);
+        if (rear != null && !o.has("rear")) o.put("rear", rear);
+        if (max != null && (!o.has("max") || o.isNull("max"))) o.put("max", max);
+    }
+
+    private static Boolean or(Boolean a, boolean b) { return (a != null && a) || b; }
+
     private void publish(String pkg, List<Item> items) {
         try {
             JSONObject o = new JSONObject();
@@ -191,6 +250,7 @@ public class ClimateReader extends AccessibilityService {
                 if (key != null) o.put(key, stateful ? Boolean.valueOf(it.selected || it.checked) : JSONObject.NULL);
                 if (it.id.length() > 0 && FAN_ID.matcher(it.id).find() && it.text.matches("\\d")) o.put("fan", Integer.parseInt(it.text));
             }
+            iconStates(items, o);
 
             JSONArray raw = new JSONArray();
             for (Item it : items) {

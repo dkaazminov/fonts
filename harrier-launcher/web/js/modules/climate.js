@@ -114,12 +114,24 @@
               '<span class="clr-lbl">Климат-контроль</span>' +
               '<span class="clr-t" data-t="L">--</span>' +
               '<div class="clr-chips">' +
+                '<span class="clr-chip" data-k="power">' + U.icon('power') + '<span data-c="pw">Вкл</span></span>' +
                 '<span class="clr-chip" data-k="auto"><b>AUTO</b></span>' +
                 '<span class="clr-chip" data-k="ac">' + U.icon('snow') + 'A/C</span>' +
-                '<span class="clr-chip" data-k="fan">' + U.icon('fan') + '<span data-c="fan">—</span></span>' +
+                '<span class="clr-chip warm" data-k="maxDef">' + U.icon('defrost') + 'MAX</span>' +
+                '<span class="clr-chip warm" data-k="rearDefog">' + U.icon('rear') + 'Заднее</span>' +
+                '<span class="clr-chip" data-k="recirc"><svg class="ico"><use href="#i-recirc"/></svg><span data-c="recirc">Салон</span></span>' +
               '</div>' +
             '</div>' +
             '<div class="cv clr-cv" data-c="visual"><div class="cv-svg"></div><div class="clr-glow"></div></div>' +
+          '</div>' +
+          '<div class="clr-bottom">' +
+            '<div class="modes" data-c="modes">' + HL.ClimateAdapter.MODES.map(function (m) {
+              return '<span data-m="' + m + '" title="' + HL.ClimateAdapter.MODE_NAMES[m] + '">' + U.icon(MODE_ICON[m]) + '</span>';
+            }).join('') + '</div>' +
+            '<span class="clr-mode" data-c="mode"></span>' +
+            '<div class="fanbar" data-c="fanbar"><span class="fb-ico">' + U.icon('fan') + '</span>' +
+              '<div class="fb-track">' + [1, 2, 3, 4, 5, 6, 7].map(function (i) { return '<i data-lvl="' + i + '"></i>'; }).join('') + '</div>' +
+              '<span class="fb-val" data-c="fanv"></span></div>' +
           '</div>' +
           '<div class="clr-note" data-c="note"></div>' +
           '<div class="clr-setup" data-c="setup"></div>' +
@@ -143,15 +155,29 @@
         var html = t + (t === 'LO' || t === 'HI' || t === '--' ? '' : '<small>°C</small>');
         if (n.__h !== html) { n.innerHTML = html; n.__h = html; }
       });
-      ['auto', 'ac'].forEach(function (k) {
+      // показываем только то, что прошивка отдаёт; неизвестное (null) скрыто, а не выдумано
+      // DUAL не показываем: у Harrier одна зона
+      ['power', 'auto', 'ac', 'maxDef', 'rearDefog', 'recirc'].forEach(function (k) {
         var chip = U.$('[data-k=' + k + ']', el);
         chip.classList.toggle('on', s[k] === true);
         chip.classList.toggle('unknown', s[k] === null || s[k] === undefined);
       });
-      var fan = U.$('[data-k=fan]', el);
-      fan.classList.toggle('unknown', s.fan === null);
-      fan.classList.toggle('on', s.fan > 0);
-      U.setText(U.$('[data-c=fan]', el), s.fan === null ? 'Вентилятор' : 'Вентилятор ' + s.fan);
+      U.$('[data-k=power]', el).classList.toggle('unknown', !s.ok);
+      U.setText(U.$('[data-c=pw]', el), s.power === false ? 'Выкл' : 'Вкл');
+      U.$('[data-k=recirc] use', el).setAttribute('href', s.recirc === false ? '#i-fresh' : '#i-recirc');
+      U.setText(U.$('[data-c=recirc]', el), s.recirc === false ? 'Улица' : 'Салон');
+      // режим обдува и вентилятор
+      U.$$('[data-c=modes] [data-m]', el).forEach(function (m) { m.classList.toggle('on', m.getAttribute('data-m') === s.mode); });
+      U.$('[data-c=modes]', el).classList.toggle('unknown', !s.mode);
+      U.setText(U.$('[data-c=mode]', el), s.mode ? HL.ClimateAdapter.MODE_NAMES[s.mode] : '');
+      var fb = U.$('[data-c=fanbar]', el);
+      fb.classList.toggle('unknown', s.fan === null);
+      U.$$('[data-lvl]', fb).forEach(function (b, i) { b.classList.toggle('on', s.fan !== null && i < s.fan); });
+      U.setText(U.$('[data-c=fanv]', el), s.fan === null ? '' : s.fan + '/7');
+      U.$('.clr', el).classList.toggle('off', s.ok && s.power === false);
+      var vis0 = U.$('[data-c=visual]', el), z = HL.ClimateAdapter.zones(s.mode || '');
+      U.$$('.beam', vis0).forEach(function (p) { p.classList.toggle('on', !!s.mode && s.power !== false && z[p.getAttribute('data-z')]); });
+      vis0.style.setProperty('--beam', s.temp > 24 ? '#ff8a3d' : (s.temp >= 21.5 ? '#9fd8ff' : '#4fb8ff'));
       // цвет подсветки салона по температуре (холодно — голубой, тепло — оранжевый)
       var t = s.temp, vis = U.$('[data-c=visual]', el);
       vis.style.setProperty('--clglow', t === null ? 'transparent' : (t > 24 ? 'rgba(255,138,61,.28)' : (t >= 21 ? 'rgba(159,216,255,.22)' : 'rgba(79,184,255,.3)')));

@@ -146,6 +146,8 @@
         var parts = [];
         if (st.auto === true) parts.push('AUTO');
         if (st.ac === true) parts.push('A/C');
+        if (st.fan !== null && st.fan !== undefined) parts.push('вент. ' + st.fan);
+        if (st.power === false) parts = ['Выключен'];
         U.setText(U.$('[data-sub]', el), !st.ok ? 'Нет данных с CAN' : (parts.length ? parts.join(' · ') : 'Ручками на панели'));
       }
       var off = c.on('state', render); render(c.getState());

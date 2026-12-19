@@ -158,7 +158,7 @@
     ClimateAdapter.call(this, 'can-climate', 'CAN-декодер (только чтение)');
     this.readOnly = true;
     this.access = 'unknown';   // off | starting | on | unsupported
-    this.s = { power: null, auto: null, ac: null, dual: null, recirc: null, rearDefog: false, rearDefogLeft: 0,
+    this.s = { power: null, auto: null, ac: null, dual: null, recirc: null, rearDefog: null, maxDef: null, rearDefogLeft: 0,
                temp: null, tempL: null, tempR: null, fan: null, mode: null, cabin: null, updated: null, ok: false };
   }
   CanClimateAdapter.prototype = Object.create(ClimateAdapter.prototype);
@@ -179,8 +179,10 @@
     if (s.tempR === null) s.tempR = s.tempL;
     s.temp = s.tempL;
     s.auto = b(d.auto); s.ac = b(d.ac); s.dual = b(d.dual); s.fan = num(d.fan);
-    // «POWER/OFF» на панели прошивки: если есть температура — климат работает
-    s.power = s.temp !== null;
+    s.maxDef = b(d.max); s.rearDefog = b(d.rear); s.recirc = b(d.recirc);
+    s.mode = MODES.indexOf(d.mode) >= 0 ? d.mode : null;
+    // POWER: если прошивка отмечает кнопку — берём её; иначе климат работает, когда есть температура
+    s.power = d.power === false ? false : s.temp !== null;
     s.updated = d.ts || Date.now();
     s.pkg = d.pkg || null;
     this.emit('state', this.getState());

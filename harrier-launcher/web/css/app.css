@@ -651,3 +651,25 @@ body.live #scr-dashboard { padding: 0; }
 .show .sh-line { transform: scaleX(0); transform-origin: left; transition: transform .8s var(--ease) .15s; }
 .show.moving .sh-line { transform: none; }
 .show .sh-model { display: none; }
+/* климат с CAN: все значения со штатной панели */
+.clr { grid-template-rows: minmax(0, 1fr) auto auto; }
+.clr-zone .clr-chips { display: grid; grid-template-columns: repeat(2, 8rem); gap: .45rem; margin-top: 1rem; }
+.clr-zone .clr-chip { min-width: 0; height: 2.6rem; font-size: .82rem; padding: 0 .8rem; }
+.clr-chip.on.warm { color: var(--warm); background: rgba(255, 138, 61, .13); }
+.clr.off .clr-t { color: var(--text3); }
+.clr-bottom { display: flex; align-items: center; justify-content: center; gap: 1.4rem; }
+.clr-bottom .modes { display: flex; gap: .35rem; }
+.clr-bottom .modes span { width: 3rem; height: 2.8rem; border-radius: .8rem; display: flex; align-items: center; justify-content: center; color: var(--text3); background: var(--s1); }
+.clr-bottom .modes span svg { width: 1.6rem; height: 1.6rem; }
+.clr-bottom .modes span.on { color: var(--accent); background: rgba(var(--accent-rgb), .14); }
+.clr-mode { color: var(--text2); font-size: .8rem; min-width: 7rem; }
+.clr-bottom .fanbar { min-width: 16rem; }
+.clr-bottom .unknown { display: none !important; }
+.cl-island.off .ci-t { color: var(--text3); }
+.ci-chip.warm.on { color: var(--warm); background: rgba(255, 138, 61, .15); }
+.ci-mode { display: inline-flex; color: var(--accent); }
+.ci-mode svg { width: 1.3rem; height: 1.3rem; }
+.ci-bars { display: inline-flex; align-items: flex-end; gap: .12rem; height: 1rem; margin-right: .2rem; }
+.ci-bars i { width: .22rem; border-radius: .1rem; background: var(--s4); }
+.ci-bars i.on { background: var(--accent); }
+.clr-zone .clr-chips { grid-template-columns: repeat(2, 7.2rem); }
