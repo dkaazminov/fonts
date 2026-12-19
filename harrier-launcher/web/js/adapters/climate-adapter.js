@@ -185,6 +185,7 @@
     s.power = d.power === false ? false : s.temp !== null;
     s.updated = d.ts || Date.now();
     s.pkg = d.pkg || null;
+    if (typeof d.outTemp === 'number' && HL.outside) HL.outside.fromCan(d.outTemp);
     this.emit('state', this.getState());
   };
   CanClimateAdapter.prototype.setAccess = function (a) {

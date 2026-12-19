@@ -27,6 +27,7 @@ async function nav(page, s) {
   await page.click(`#launcher [data-app=${APP_ID[s]}]`);
 }
 
+let window_meteo = '';
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1024, height: 600 } });
@@ -321,9 +322,11 @@ async function nav(page, s) {
       installStatus() { return JSON.stringify({ state: 'idle', pct: 0, allowed: window.__instAllowed !== false }); },
       openInstallPermission() { window.__instPerm = (window.__instPerm || 0) + 1; },
       climateDiag() { return JSON.stringify({ running: true, found: false, learned: '', events: ['00:48:01 WINDOW_STATE_CHANGED com.example.canbus / AirActivity'], windows: ['окно тип 3 «» com.example.canbus — элементов: 0'] }); },
+      getRoughLocation() { return '55.8,37.6'; },
       openClimateAccess() { window.__openedAcc = (window.__openedAcc || 0) + 1; return true; },
       getVolume() { return JSON.stringify({ cur: window.__vol === undefined ? 12 : window.__vol, max: 30 }); }, setVolume(v) { window.__vol = v; },
-      getNet() { return window.__net || 'wifi'; }, isNight() { return !!window.__night; },
+      getNet() { return window.__net || 'wifi'; },
+      getNetInfo() { return window.__netInfo ? JSON.stringify(window.__netInfo) : ''; }, isNight() { return !!window.__night; },
       getHeadUnitInfo() { return JSON.stringify({ manufacturer: 'UNISOC', model: 'TEST-8141', release: '10', sdk: 29, display: 'test-fw',
         hardware: 'ums512', board: 'test', webview: 'com.android.webview 83.0',
         canPackages: [{ pkg: 'com.syu.canbus', label: 'Canbus', system: true }], canProps: ['[persist.sys.canbus]: [toyota]'] }); }
@@ -428,6 +431,8 @@ async function nav(page, s) {
   ok(cs.setupOpen && /Включите климат/.test(cs.setup) && cs.sbHidden && /--/.test(cs.sb), 'Чтение выключено — подсказка, как включить; на панели «--»', cs);
   await gp.click('#scr-climate [data-do=access]'); await wait(gp, 100);
   ok(await gp.evaluate(() => window.__openedAcc === 1), 'Кнопка открывает «Спец. возможности»');
+  await gp.evaluate(() => { window.__climAccess = 'starting'; HL.app.climate.refresh(); }); await wait(gp, 100);
+  ok(await gp.evaluate(() => /Перезапустите службу/.test(document.querySelector('[data-c=setup]').textContent)), 'Служба включена, но не запущена — подсказка перезапустить');
   await gp.evaluate(() => { window.__climAccess = 'on'; HL.app.climate.refresh(); }); await wait(gp, 100);
   cs = await clim();
   ok(cs.setupOpen && /Покрутите/.test(cs.setup), 'Включено, данных ещё нет — «покрутите ручку»', cs);
@@ -482,6 +487,12 @@ async function nav(page, s) {
   await gp.evaluate(() => HL.app.onVolume({ cur: 7, max: 30 })); await wait(gp, 100);
   ok(await gp.evaluate(() => document.querySelector('[data-vp=val]').textContent === '7'), 'Громкость с руля отображается');
   ok(await gp.evaluate(() => !document.querySelector('[data-st=net]').classList.contains('hidden')), 'Значок сети в верхней строке');
+  await gp.evaluate(() => { window.__netInfo = { type: 'wifi', wifi: { on: true, level: 2 }, cell: { sim: true, level: 3, gen: '4G' } }; HL.modules.statusbar.refresh(); }); await wait(gp, 100);
+  const sg = await gp.evaluate(() => ({
+    w: document.querySelectorAll('[data-st=wifi] .lit').length, c: document.querySelectorAll('[data-st=cell] .lit').length,
+    gen: document.querySelector('[data-st=cell] [data-gen]').textContent, generic: document.querySelector('[data-st=net]').classList.contains('hidden') }));
+  ok(sg.w === 2 && sg.c === 3 && sg.gen === '4G' && sg.generic, 'Wi-Fi и SIM с уровнем сигнала как в штатной строке', sg);
+  await gp.evaluate(() => { window.__netInfo = null; HL.modules.statusbar.refresh(); });
   const op = () => gp.evaluate(() => +document.querySelector('#night').style.opacity);
   const dayOp = await op();
   ok(await gp.evaluate(() => document.querySelector('[data-st=night]').classList.contains('hidden')), 'Днём значка ночи нет');
@@ -503,6 +514,14 @@ async function nav(page, s) {
   ok(await mv(), 'Короткая остановка — цифры не мигают');
   await wait(gp, 2600);
   ok(!(await mv()), 'Встали — через пару секунд км/ч исчезает');
+  await gp.route('https://api.open-meteo.com/**', r => { window_meteo = r.request().url(); r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ current: { temperature_2m: -4.4 } }) }); });
+  await gp.evaluate(() => { HL.outside.source = null; HL.outside.fetch(); }); await wait(gp, 400);
+  const ot = await gp.evaluate(() => { const b = document.querySelector('[data-h=outside]'); return { hidden: b.classList.contains('hidden'), t: b.textContent }; });
+  ok(!ot.hidden && /−4°/.test(ot.t) && /погода/.test(ot.t), 'Улица: погода по месту на главном экране', ot);
+  ok(/latitude=55\.8&longitude=37\.6/.test(window_meteo || ''), 'В запрос погоды уходит только примерное место (0,1°)', window_meteo);
+  await gp.evaluate(() => HL.app.onClimate({ ok: true, ts: Date.now() + 99999, tempL: 22, outTemp: 3 })); await wait(gp, 100);
+  const oc = await gp.evaluate(() => document.querySelector('[data-h=outside]').textContent);
+  ok(/\+3°/.test(oc) && !/погода/.test(oc), 'Улица со штатной панели приоритетнее погоды', oc);
   const lights = () => gp.evaluate(() => document.querySelector('.stage').classList.contains('lights-on'));
   await gp.evaluate(() => { window.__night = true; HL.modules.statusbar.refresh(); }); await wait(gp, 100);
   ok(await lights(), 'Фары включены — сцена с горящими фарами');

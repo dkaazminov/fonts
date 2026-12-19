@@ -342,6 +342,10 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String getClimate() { String s = ClimateReader.state(); return s == null ? "" : s; }
 
+        /** Примерное место (0,1°) для погоды на главном экране, или пустая строка. */
+        @JavascriptInterface
+        public String getRoughLocation() { return GpsSpeed.roughLocation(MainActivity.this); }
+
         /** Диагностика климата: что видит служба (события и окна). */
         @JavascriptInterface
         public String climateDiag() { return ClimateReader.diag(); }
@@ -371,6 +375,9 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void setVolume(int v) { CarState.setVolume(MainActivity.this, v); }
+
+        @JavascriptInterface
+        public String getNetInfo() { return CarState.netInfo(MainActivity.this); }
 
         @JavascriptInterface
         public String getNet() { return CarState.net(MainActivity.this); }

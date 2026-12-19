@@ -14,6 +14,13 @@
       left.insertBefore(U.html('<button class="tb-btn tb-home" data-sb2="home" aria-label="Домой">' + U.icon('home') + '</button>'), left.firstChild);
       var set = U.$('.tb-set', right);
       set.classList.add('tb-btn');
+      // как в штатной строке: SIM с полосками и 4G, Wi-Fi с дугами по уровню сигнала
+      right.insertBefore(U.html('<span class="tb-st tb-sig hidden" data-st="cell" title="SIM"><i data-gen></i>' +
+        '<svg viewBox="0 0 24 24"><rect x="3.5" y="15" width="3" height="5" rx=".8"/><rect x="8.5" y="11.5" width="3" height="8.5" rx=".8"/>' +
+        '<rect x="13.5" y="8" width="3" height="12" rx=".8"/><rect x="18.5" y="4.5" width="3" height="15.5" rx=".8"/></svg></span>'), set);
+      right.insertBefore(U.html('<span class="tb-st tb-sig hidden" data-st="wifi" title="Wi-Fi">' +
+        '<svg viewBox="0 0 24 24"><circle cx="12" cy="19" r="1.6"/><path d="M8.6 15.5a4.8 4.8 0 0 1 6.8 0"/><path d="M5.4 12.3a9.3 9.3 0 0 1 13.2 0"/>' +
+        '<path d="M2.3 9a13.8 13.8 0 0 1 19.4 0"/></svg></span>'), set);
       right.insertBefore(U.html('<span class="tb-st" data-st="net" title="Интернет">' + U.icon('wifi') + '</span>'), set);
       right.insertBefore(U.html('<span class="tb-st" data-st="gps" title="GPS">' + U.icon('pin') + '</span>'), set);
       right.insertBefore(U.html('<span class="tb-st" data-st="night" title="Ночной режим (фары)">' + U.icon('moon') + '</span>'), set);
@@ -22,7 +29,7 @@
 
       this.pop = U.html('<div class="vol-pop" aria-hidden="true">' +
         '<button class="vol-mute" data-vp="mute" aria-label="Без звука">' + U.icon('vol') + '</button>' +
-        '<input type="range" min="0" max="30" value="10" data-vp="range" aria-label="Громкость">' +
+        '<input type="range" min="0" max="36" value="10" data-vp="range" aria-label="Громкость">' +
         '<span class="vol-val num" data-vp="val">--</span></div>');
       U.$('#app').appendChild(this.pop);
 
@@ -35,7 +42,7 @@
       var range = U.$('[data-vp=range]', this.pop);
       range.addEventListener('input', function () { self.setVol(+range.value); self.keepOpen(); });
       U.$('[data-vp=mute]', this.pop).addEventListener('click', function () {
-        var v = self.vol || { cur: 0, max: 30 };
+        var v = self.vol || { cur: 0, max: 36 };
         if (v.cur > 0) { self._before = v.cur; self.setVol(0); } else self.setVol(self._before || Math.round(v.max / 3));
         self.keepOpen();
       });
@@ -95,13 +102,38 @@
       var b = bridge(), net = 'unknown', night = null;
       if (b && b.getNet) { try { net = b.getNet(); } catch (e) {} }
       if (b && b.isNight) { try { night = !!b.isNight(); } catch (e) {} }
+      var info = null;
+      if (b && b.getNetInfo) { try { info = JSON.parse(b.getNetInfo() || 'null'); } catch (e) { info = null; } }
+      this.renderSignal(info);
       var n = U.$('[data-st=net]', this.el);
-      n.classList.toggle('hidden', net === 'unknown');
+      n.classList.toggle('hidden', net === 'unknown' || !!info);
       n.classList.toggle('off', net === 'none');
       U.$('use', n).setAttribute('href', net === 'cell' ? '#i-cell' : '#i-wifi');
       n.title = net === 'wifi' ? 'Wi-Fi' : net === 'cell' ? 'Мобильный интернет' : net === 'eth' ? 'Сеть' : 'Нет интернета';
       if (night !== null) HL.app.onNight(night);
       this.onVolume(this.readVol());
+    },
+    /** Уровни сигнала из системы: 0–4, горят столько полосок/дуг, сколько у штатной строки. */
+    renderSignal: function (info) {
+      var w = U.$('[data-st=wifi]', this.el), c = U.$('[data-st=cell]', this.el);
+      function paint(el, sel, level) {
+        U.$$(sel, el).forEach(function (x, i) { x.classList.toggle('lit', level !== null && i < level); });
+      }
+      var wi = info && info.wifi || {}, ci = info && info.cell || {};
+      w.classList.toggle('hidden', !wi.on);
+      if (wi.on) {
+        var wl = typeof wi.level === 'number' ? wi.level : 4;
+        paint(w, 'circle, path', wl === 0 ? 0 : wl);      // точка + 3 дуги = 4 деления
+        w.title = 'Wi-Fi · сигнал ' + wl + ' из 4';
+      }
+      c.classList.toggle('hidden', !ci.sim);
+      if (ci.sim) {
+        var cl = typeof ci.level === 'number' ? ci.level : null;
+        paint(c, 'rect', cl === null ? 4 : cl);
+        c.classList.toggle('nodata', info.type !== 'cell');
+        U.setText(U.$('[data-gen]', c), ci.gen || '');
+        c.title = 'SIM' + (ci.gen ? ' · ' + ci.gen : '') + (cl !== null ? ' · сигнал ' + cl + ' из 4' : '');
+      }
     },
     renderGps: function () {
       var g = HL.app.gps, el = U.$('[data-st=gps]', this.el);

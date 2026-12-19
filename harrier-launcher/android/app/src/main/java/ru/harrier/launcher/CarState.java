@@ -55,6 +55,57 @@ final class CarState {
         } catch (Exception ignored) { }
     }
 
+    /**
+     * Сеть для верхней строки, как в штатной: Wi-Fi с уровнем 0–4 и SIM с уровнем 0–4 и поколением (4G…).
+     * {"type":"wifi|cell|eth|none","wifi":{"on":true,"level":3},"cell":{"sim":true,"level":2,"gen":"4G"}}
+     */
+    static String netInfo(Context ctx) {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("type", net(ctx));
+            JSONObject w = new JSONObject();
+            try {
+                android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager) ctx.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+                android.net.wifi.WifiInfo wi = wm == null ? null : wm.getConnectionInfo();
+                boolean on = wi != null && wi.getNetworkId() != -1;
+                w.put("on", on);
+                if (on) w.put("level", android.net.wifi.WifiManager.calculateSignalLevel(wi.getRssi(), 5));
+            } catch (Exception ignored) { }
+            o.put("wifi", w);
+            JSONObject c = new JSONObject();
+            try {
+                android.telephony.TelephonyManager tm = (android.telephony.TelephonyManager) ctx.getSystemService(Context.TELEPHONY_SERVICE);
+                boolean sim = tm != null && tm.getSimState() == android.telephony.TelephonyManager.SIM_STATE_READY;
+                c.put("sim", sim);
+                if (sim && Build.VERSION.SDK_INT >= 28) {
+                    android.telephony.SignalStrength ss = tm.getSignalStrength();
+                    if (ss != null) c.put("level", ss.getLevel());
+                }
+                if (sim) {
+                    try { c.put("gen", gen(tm.getNetworkType())); } catch (Exception ignored) { }  // Android 11+ просит разрешение — тогда без подписи
+                }
+            } catch (Exception ignored) { }
+            o.put("cell", c);
+        } catch (Exception ignored) { }
+        return o.toString();
+    }
+
+    @SuppressWarnings("deprecation")
+    private static String gen(int t) {
+        switch (t) {
+            case android.telephony.TelephonyManager.NETWORK_TYPE_GPRS: case android.telephony.TelephonyManager.NETWORK_TYPE_EDGE:
+            case android.telephony.TelephonyManager.NETWORK_TYPE_CDMA: case android.telephony.TelephonyManager.NETWORK_TYPE_1xRTT:
+            case android.telephony.TelephonyManager.NETWORK_TYPE_GSM: return "2G";
+            case android.telephony.TelephonyManager.NETWORK_TYPE_UMTS: case android.telephony.TelephonyManager.NETWORK_TYPE_EVDO_0:
+            case android.telephony.TelephonyManager.NETWORK_TYPE_EVDO_A: case android.telephony.TelephonyManager.NETWORK_TYPE_HSDPA:
+            case android.telephony.TelephonyManager.NETWORK_TYPE_HSUPA: case android.telephony.TelephonyManager.NETWORK_TYPE_HSPA:
+            case android.telephony.TelephonyManager.NETWORK_TYPE_HSPAP: case android.telephony.TelephonyManager.NETWORK_TYPE_TD_SCDMA: return "3G";
+            case android.telephony.TelephonyManager.NETWORK_TYPE_LTE: case android.telephony.TelephonyManager.NETWORK_TYPE_IWLAN: return "4G";
+            case 20: return "5G";
+            default: return "";
+        }
+    }
+
     /** wifi | cell | eth | none */
     static String net(Context ctx) {
         try {

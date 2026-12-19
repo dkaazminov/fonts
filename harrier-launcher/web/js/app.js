@@ -2,7 +2,7 @@
 (function (HL) {
   'use strict';
   var U = HL.util;
-  HL.VERSION = '0.9.1';
+  HL.VERSION = '0.9.2';
   var SCREENS = ['dashboard', 'climate', 'dvr', 'monitor', 'diagnostics', 'settings'];
   var TITLES = { dashboard: '', climate: 'КЛИМАТ', dvr: 'ВИДЕОРЕГИСТРАТОР', monitor: 'ДАТЧИКИ', diagnostics: 'ДИАГНОСТИКА', settings: 'НАСТРОЙКИ' };
 
@@ -49,7 +49,7 @@
       M.settings.init(U.$('#scr-settings'));
       M.dashboard.init(U.$('#scr-dashboard'));
       M.demoPanel.init(U.$('#demoPanel'));
-      if (live) { M.climateIsland.init(U.$('#app')); M.statusbar.init(U.$('#topbar')); }
+      if (live) { M.climateIsland.init(U.$('#app')); M.statusbar.init(U.$('#topbar')); HL.outside.init(); }
 
       this.bindNav();
       this.bindIndicators();

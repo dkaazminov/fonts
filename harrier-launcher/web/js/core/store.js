@@ -57,6 +57,7 @@
     phonePackage: '',          // телефон (Bluetooth) прошивки
     radioPackage: '',          // радио прошивки
     videoPackage: '',          // видеоплеер
+    outsideCache: null,        // последняя температура улицы {v, src, ts}
     carplayPackage: '',        // CarPlay / Android Auto (ZLink, AutoKit…)
     nightBrightness: 55,       // яркость интерфейса при включённых фарах (ночной режим прошивки), %
     autoNight: true,           // следовать за фарами (ночной режим магнитолы)

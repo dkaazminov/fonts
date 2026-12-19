@@ -683,3 +683,23 @@ body.live #scr-dashboard { padding: 0; }
 .clr-diag .cd-h span { flex: 1; color: var(--text2); font-size: .75rem; }
 .clr-diag pre { flex: 1; margin: 0; overflow: auto; white-space: pre-wrap; word-break: break-all;
   font: .62rem/1.35 ui-monospace, monospace; color: #cfd8e3; }
+
+/* температура улицы — слева сверху на главном экране */
+.show .sh-out { position: absolute; left: 1.6rem; top: .9rem; z-index: 3; display: flex; align-items: center; gap: .6rem;
+  padding: .45rem 1rem .45rem .9rem; border-radius: 1.05rem; background: rgba(20, 21, 24, .82); border: 1px solid rgba(255, 255, 255, .06); }
+.show .sh-out.hidden { display: none; }
+.show .sh-out b { font-size: 1.9rem; font-weight: 300; line-height: 1; letter-spacing: -.02em; }
+.show .sh-out span { display: flex; flex-direction: column; color: var(--text2); font-size: .72rem; line-height: 1.2; }
+.show .sh-out small { color: var(--text3, #6c7480); font-size: .62rem; }
+.show .sh-out { transition: transform .6s var(--ease); }
+.show.moving .sh-out { transform: translateY(9.6rem); }
+
+/* уровень сигнала Wi-Fi / SIM, как в штатной строке */
+.tb-sig { gap: .15rem; }
+.tb-sig.hidden { display: none; }
+.tb-sig svg { width: 1.3rem; height: 1.3rem; overflow: visible; }
+.tb-sig path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; opacity: .25; }
+.tb-sig circle, .tb-sig rect { fill: currentColor; opacity: .25; }
+.tb-sig .lit { opacity: 1; }
+.tb-sig i { font: 600 .55rem/1 var(--font, sans-serif); font-style: normal; letter-spacing: .02em; align-self: flex-start; margin-top: .05rem; }
+.tb-sig.nodata i { opacity: .45; }

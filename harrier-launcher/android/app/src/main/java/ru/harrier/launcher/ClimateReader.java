@@ -89,6 +89,8 @@ public class ClimateReader extends AccessibilityService {
         try {
             String list = Settings.Secure.getString(ctx.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
             if (list == null) return false;
+            // общий выключатель «Спец. возможностей» (на некоторых прошивках снимается отдельно)
+            if (Settings.Secure.getInt(ctx.getContentResolver(), Settings.Secure.ACCESSIBILITY_ENABLED, 0) == 0) return false;
             String me = new ComponentName(ctx, ClimateReader.class).flattenToString();
             String meShort = new ComponentName(ctx, ClimateReader.class).flattenToShortString();
             for (String s : list.split(":")) if (s.equalsIgnoreCase(me) || s.equalsIgnoreCase(meShort)) return true;
@@ -99,13 +101,18 @@ public class ClimateReader extends AccessibilityService {
     static boolean running() { return running; }
 
     @Override
-    protected void onServiceConnected() { running = true; }
+    protected void onServiceConnected() { running = true; addDiag("служба запущена"); }
 
     @Override
     public boolean onUnbind(android.content.Intent intent) { running = false; return super.onUnbind(intent); }
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent e) {
+        // падение службы роняет и лаунчер (общий процесс), а Android перестаёт её запускать — ничего не выпускаем наружу
+        try { handle(e); } catch (Throwable ignored) { }
+    }
+
+    private void handle(AccessibilityEvent e) {
         if (e == null) return;
         CharSequence pkg = e.getPackageName();
         if (pkg == null || getPackageName().contentEquals(pkg)) return;
@@ -142,7 +149,7 @@ public class ClimateReader extends AccessibilityService {
             scanPending = false;
             lastScanAt = System.currentTimeMillis();
             AccessibilityNodeInfo s2 = pendingSrc; pendingSrc = null;
-            try { scan(s2); } catch (Exception ignored) { }
+            try { scan(s2); } catch (Throwable ignored) { }
         }, wait);
     }
 
@@ -303,6 +310,29 @@ public class ClimateReader extends AccessibilityService {
         if (max != null && (!o.has("max") || o.isNull("max"))) o.put("max", max);
     }
 
+    private static final Pattern ID_OUT = Pattern.compile("out(side|door|_?temp)|ambient|env(ir)?|exterior", Pattern.CASE_INSENSITIVE);
+    private static final Pattern OUT_LABEL = Pattern.compile("^(OUT(SIDE)?|OUTDOOR|EXT|AMB(IENT)?|НАРУЖ\\S*|УЛИЦ\\S*|室外|外)\\s*[:：]?\\s*", Pattern.CASE_INSENSITIVE);
+    private static final Pattern NUM_T = Pattern.compile("^\\s*([-−+]?\\d{1,2}(?:[.,]\\d)?)\\s*(?:°\\s*C?|℃|C)?\\s*$");
+
+    private static boolean isOutId(Item it) { return !it.id.isEmpty() && ID_OUT.matcher(it.id).find(); }
+
+    /** Температура улицы, если штатная панель её показывает: по id (out_temp…) или подписи («OUT 5°C»). */
+    static Double outsideTemp(List<Item> items) {
+        for (Item it : items) {
+            if (!it.visible || it.text.isEmpty()) continue;
+            String t = it.text;
+            Matcher lab = OUT_LABEL.matcher(t);
+            boolean byLabel = lab.find();
+            if (byLabel) t = t.substring(lab.end());
+            if (!byLabel && !isOutId(it)) continue;
+            Matcher m = NUM_T.matcher(t);
+            if (!m.matches()) continue;
+            double d = Double.parseDouble(m.group(1).replace('−', '-').replace(',', '.'));
+            if (d >= -50 && d <= 60) return d;
+        }
+        return null;
+    }
+
     private static Boolean or(Boolean a, boolean b) { return (a != null && a) || b; }
 
     private void publish(String pkg, List<Item> items) {
@@ -312,7 +342,7 @@ public class ClimateReader extends AccessibilityService {
             o.put("pkg", pkg);
 
             List<Item> temps = new ArrayList<>();
-            for (Item it : items) if (it.visible && parseTemp(it.text) != null) temps.add(it);
+            for (Item it : items) if (it.visible && !isOutId(it) && parseTemp(it.text) != null) temps.add(it);
             Collections.sort(temps, (a, b) -> Integer.compare(a.r.centerX(), b.r.centerX()));
             if (!temps.isEmpty()) {
                 o.put("tempL", parseTemp(temps.get(0).text));
@@ -336,6 +366,8 @@ public class ClimateReader extends AccessibilityService {
                 if (it.id.length() > 0 && FAN_ID.matcher(it.id).find() && it.text.matches("\\d")) o.put("fan", Integer.parseInt(it.text));
             }
             iconStates(items, o);
+            Double out = outsideTemp(items);
+            if (out != null) o.put("outTemp", out);
 
             JSONArray raw = new JSONArray();
             for (Item it : items) {

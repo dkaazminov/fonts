@@ -23,6 +23,23 @@ import java.util.Locale;
 final class GpsSpeed implements LocationListener {
 
     static final int PERMISSION_REQUEST = 41;
+    private static volatile Location last;
+
+    /** Примерное место для погоды: округлено до ~10 км (0,1°), точные координаты наружу не уходят. */
+    static String roughLocation(android.content.Context ctx) {
+        Location l = last;
+        if (l == null) {
+            try {
+                LocationManager lm = (LocationManager) ctx.getSystemService(android.content.Context.LOCATION_SERVICE);
+                for (String p : new String[]{LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER}) {
+                    @SuppressWarnings("MissingPermission") Location x = lm.getLastKnownLocation(p);
+                    if (x != null && (l == null || x.getTime() > l.getTime())) l = x;
+                }
+            } catch (Exception ignored) { }
+        }
+        if (l == null) return "";
+        return String.format(Locale.US, "%.1f,%.1f", l.getLatitude(), l.getLongitude());
+    }
 
     private final Activity activity;
     private final WebView web;
@@ -114,6 +131,7 @@ final class GpsSpeed implements LocationListener {
             if (dt > 0 && dt < 5000) speed = prev.distanceTo(loc) / (dt / 1000f);
         }
         prev = loc;
+        last = loc;
         float acc = loc.hasAccuracy() ? loc.getAccuracy() : -1f;
         js(String.format(Locale.US, "HL.gps._fix(%.3f,%.1f,%d)", speed, acc, satsUsed));
     }

@@ -184,6 +184,7 @@
           '<div class="sh-model"><b>HARRIER</b><span data-h="sub"></span>' +
             '<div class="hero-out"><span data-h="out">--</span>°<small>снаружи</small></div></div>' +
           '<div class="hero-alerts" data-h="alerts"></div>' +
+          '<div class="sh-out hidden" data-h="outside"><b data-h="outv">--</b><span>улица<small data-h="outsrc"></small></span></div>' +
           '<button class="hidden" data-h="edit"></button>' +
           '<div class="side sh-cards" id="dashSide"></div>' +
         '</div>' :
@@ -218,7 +219,10 @@
       HL.store.on('change:layout', function () { self.build(); });
       HL.store.on('change:carImage', function () { self.updateCar(); });
       // фары включены (ночной режим магнитолы по сигналу с CAN) — сцена с горящими фарами
-      if (HL.LIVE) { HL.bus.on('night', function (on) { self.setLights(on); }); this.setLights(HL.app.night); }
+      if (HL.LIVE) {
+        HL.bus.on('night', function (on) { self.setLights(on); }); this.setLights(HL.app.night);
+        HL.bus.on('outside', function (o) { self.setOutside(o); }); this.setOutside(HL.outside.get());
+      }
       HL.store.on('change:engine', function () { self.updateEngine(); });
       HL.store.on('reset', function () { self.build(); self.updateCar(); self.updateEngine(); });
     },
@@ -236,6 +240,14 @@
       if (refl) { refl.style.backgroundImage = car.style.backgroundImage; refl.classList.toggle('hidden', !!custom); }
       // своё фото (с фоном) мягко растворяем по краям; штатное изображение уже без фона
       car.classList.toggle('photo', !!custom || !HL.CAR_IMAGE_TRANSPARENT);
+    },
+    /** Температура улицы: со штатной панели (CAN) или погода по месту (интернет). */
+    setOutside: function (o) {
+      var box = U.$('[data-h=outside]', this.el); if (!box) return;
+      box.classList.toggle('hidden', !o);
+      if (!o) return;
+      U.setText(U.$('[data-h=outv]', box), HL.outside.fmt(o.value));
+      U.setText(U.$('[data-h=outsrc]', box), o.source === 'can' ? '' : 'погода');
     },
     setLights: function (on) { var st = U.$('.stage', this.el); if (st) st.classList.toggle('lights-on', !!on); },
     /** APK: км/ч появляется, когда машина едет, и плавно прячется через 2,5 с после остановки. */
