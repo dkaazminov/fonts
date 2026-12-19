@@ -171,6 +171,7 @@
       if (a === 'checkSensors') this.checkSensors();
       if (a === 'exportLog') this.exportLog();
       if (a === 'saveUnit') this.saveUnitReport();
+      if (a === 'shareUnit') this.shareUnitReport();
       if (a === 'clearLog') HL.diagLog.clear();
     },
 
@@ -227,16 +228,28 @@
         .map(function (r) { return '<div class="srow"><span class="sl">' + r[0] + '</span><span class="mono">' + U.esc(r[1] || '—') + '</span></div>'; }).join('');
       var can = (info.canPackages || []).map(function (p) { return '<li><b>' + U.esc(p.label) + '</b> <span class="mono">' + U.esc(p.pkg) + '</span></li>'; }).join('');
       var props = (info.canProps || []).slice(0, 40).map(function (l) { return '<li class="mono">' + U.esc(l) + '</li>'; }).join('');
-      return '<h3 class="dh">Магнитола <button class="btn sm primary" data-do="saveUnit" style="float:right">Сохранить отчёт</button></h3>' +
+      var share = window.AndroidBridge.shareText ? '<button class="btn sm primary" data-do="shareUnit">Отправить в Telegram…</button>' : '';
+      return '<h3 class="dh">Магнитола <span style="float:right;display:flex;gap:.5rem">' + share +
+        '<button class="btn sm' + (share ? '' : ' primary') + '" data-do="saveUnit">Сохранить в файл</button></span></h3>' +
         '<p class="muted">Только чтение. Отчёт нужен, чтобы понять, как прошивка отдаёт данные CAN-декодера (климат, температура снаружи, двери).</p>' +
         rows + gpsRow +
         '<h4>Приложения, связанные с CAN и автомобилем</h4>' + (can ? '<ul class="plist">' + can + '</ul>' : '<p class="muted">Не найдено</p>') +
         (props ? '<h4>Системные свойства</h4><ul class="plist">' + props + '</ul>' : '');
     },
+    unitReportText: function (info) {
+      return 'Harrier Launcher ' + HL.VERSION + ' — отчёт о магнитоле\n' + new Date().toString() + '\n\n' + JSON.stringify(info, null, 2);
+    },
+    /** «Поделиться» Android: Telegram, WhatsApp, почта — что установлено на магнитоле. */
+    shareUnitReport: function () {
+      var info = this.unitInfo();
+      if (!info) { HL.ui.toast('Отчёт доступен в APK на магнитоле', 'info'); return; }
+      var ok = window.AndroidBridge.shareText('Отчёт о магнитоле — Harrier Launcher', this.unitReportText(info));
+      if (!ok) HL.ui.toast('Нет приложений, чтобы отправить отчёт. Сохраните его в файл.', 'error');
+    },
     saveUnitReport: function () {
       var info = this.unitInfo();
       if (!info) { HL.ui.toast('Отчёт доступен в APK на магнитоле', 'info'); return; }
-      var text = 'Harrier Launcher ' + HL.VERSION + ' — отчёт о магнитоле\n' + new Date().toString() + '\n\n' + JSON.stringify(info, null, 2);
+      var text = this.unitReportText(info);
       var ok = window.AndroidBridge.saveText('harrier-headunit-' + Date.now() + '.txt', text);
       HL.ui.toast(ok ? 'Отчёт сохранён в «Загрузки»' : 'Не удалось сохранить отчёт', ok ? 'ok' : 'error');
     },

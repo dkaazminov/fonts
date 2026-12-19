@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Намеренно НЕТ android.permission.INTERNET: лаунчер работает полностью офлайн.
+    <!-- Интернет — только для обновлений с GitHub (интерфейс и новая версия APK).
+         Без интернета лаунчер работает полностью: встроенная копия интерфейса в APK.
          Нет Bluetooth/USB/CAMERA: подключение к реальным устройствам автомобиля
          заблокировано до отдельной проверки совместимости (см. README). -->
 
     <!-- GPS-приёмник самой магнитолы: скорость на главном экране (только чтение). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
@@ -26,6 +29,16 @@
         android:theme="@style/Theme.Harrier"
         android:hardwareAccelerated="true"
         android:allowBackup="false">
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
         <activity
             android:name=".MainActivity"

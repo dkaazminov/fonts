@@ -10,8 +10,8 @@ android {
         applicationId 'ru.harrier.launcher'
         minSdk 24          // головные устройства на UIS8141E обычно Android 10
         targetSdk 34
-        versionCode 4
-        versionName '0.4.0'
+        versionCode 5
+        versionName '0.5.0'
     }
 
     // Ключ для установки на свою магнитолу (sideload). Он НЕ секретный и лежит в репозитории
@@ -42,6 +42,7 @@ android {
 
 dependencies {
     implementation 'androidx.webkit:webkit:1.11.0'
+    implementation 'androidx.core:core:1.12.0'
 }
 
 // Веб-часть берётся из ../web при каждой сборке — исходник один.

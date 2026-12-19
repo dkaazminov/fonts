@@ -8,6 +8,11 @@ catch (e) { console.error('Нужен Playwright: npm i -D playwright && npx pla
 
 const URL = 'file://' + path.resolve(__dirname, '../web/index.html');
 const SHOTS = process.argv.includes('--shots');
+// манифест обновлений должен соответствовать файлам, иначе магнитола не получит правки
+const updFresh = (() => { try {
+  const want = require('../scripts/make-update.cjs').build(), have = JSON.parse(require('fs').readFileSync(path.resolve(__dirname, '../web/update.json'), 'utf8'));
+  return want.id === have.id && want.apk.versionCode === have.apk.versionCode;
+} catch (e) { return false; } })();
 let passed = 0, failed = 0;
 function ok(cond, name, extra) {
   if (cond) { passed++; console.log('  \u2713 ' + name); }
@@ -31,6 +36,9 @@ async function nav(page, s) {
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto(URL);
   await wait(page, 1500);
+
+  console.log('\n[0] Манифест обновлений');
+  ok(updFresh, 'web/update.json актуален (иначе: npm run update-manifest)');
 
   console.log('\n[1] Декодеры OBD и справочник');
   const unit = await page.evaluate(() => {
@@ -284,6 +292,9 @@ async function nav(page, s) {
         { pkg: 'com.android.settings', cls: 'com.android.settings.Settings', label: 'Настройки Android' },
         { pkg: 'com.example.dvr', cls: 'com.example.dvr.Main', label: 'Регистратор' }]); },
       keepScreenOn() {},
+      getUpdateStatus() { return JSON.stringify({ status: 'idle', webId: 'abc123', ota: false, lastCheck: 0, apkAvailable: 0 }); },
+      checkUpdates() { window.__checks = (window.__checks || 0) + 1; }, installUpdate() { window.__install = true; },
+      shareText(subj, text) { window.__shared = text; return true; },
       getHeadUnitInfo() { return JSON.stringify({ manufacturer: 'UNISOC', model: 'TEST-8141', release: '10', sdk: 29, display: 'test-fw',
         hardware: 'ums512', board: 'test', webview: 'com.android.webview 83.0',
         canPackages: [{ pkg: 'com.syu.canbus', label: 'Canbus', system: true }], canProps: ['[persist.sys.canbus]: [toyota]'] }); }
@@ -352,6 +363,22 @@ async function nav(page, s) {
   ok(await gp.evaluate(() => !HL.modules.launcher.isOpen && window.__launched.pop() === 'ru.yandex.music'), 'Дальше музыка открывается сразу');
   await gp.evaluate(() => { HL.app.go('diagnostics'); HL.modules.diagnostics.open('unit'); }); await wait(gp, 300);
   const unitTxt = await gp.evaluate(() => document.querySelector('#scr-diagnostics [data-body]').textContent);
+  await gp.click('[data-do=shareUnit]'); await wait(gp, 100);
+  ok(await gp.evaluate(() => /TEST-8141/.test(window.__shared || '') && /com\.syu\.canbus/.test(window.__shared)), 'Отчёт отправляется через «Поделиться»');
+  console.log('\n[15] Обновления по воздуху');
+  await gp.evaluate(() => HL.app.go('settings')); await wait(gp, 300);
+  ok(await gp.evaluate(() => /abc123/.test(document.querySelector('#scr-settings').textContent) && !!document.querySelector('[data-do=checkUpd]')), 'В настройках есть блок «Обновления»');
+  await gp.click('[data-do=checkUpd]'); await wait(gp, 100);
+  ok(await gp.evaluate(() => window.__checks === 1), 'Кнопка «Проверить» запускает проверку');
+  await gp.evaluate(() => HL.app.onUpdateStatus({ status: 'apk', webId: 'abc123', apkAvailable: 7, lastCheck: Date.now() })); await wait(gp, 200);
+  await gp.click('[data-do=installUpd]'); await wait(gp, 100);
+  ok(await gp.evaluate(() => window.__install === true), 'Новая версия APK — кнопка «Установить»');
+  await gp.evaluate(() => { window.__marker = 1; HL.app.onUpdateStatus({ status: 'updated', webId: 'def456', ota: true, apkAvailable: 0 }); }); await wait(gp, 2200);
+  ok(await gp.evaluate(() => window.__marker === 1), 'Не на главном экране — интерфейс не перезапускается посреди дела');
+  await gp.evaluate(() => HL.app.go('dashboard')); await wait(gp, 2500);
+  ok(await gp.evaluate(() => window.__marker === undefined), 'На главном экране обновлённый интерфейс загружается сам');
+  await gp.evaluate(() => { HL.app.go('diagnostics'); HL.modules.diagnostics.open('unit'); }); await wait(gp, 300);
+
   ok(/TEST-8141/.test(unitTxt) && /com\.syu\.canbus/.test(unitTxt) && /persist\.sys\.canbus/.test(unitTxt), 'Вкладка «Магнитола» показывает прошивку и CAN-приложения');
   await gctx.close();
   // в браузере без моста GPS недоступен — остаётся DEMO

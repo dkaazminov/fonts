@@ -1,13 +1,14 @@
 {
   "name": "harrier-launcher",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "description": "Toyota Harrier 1999 — Smart Car Launcher (браузерный прототип + Android WebView)",
   "scripts": {
     "start": "node scripts/serve.cjs 8080",
     "test": "node tests/smoke.cjs",
     "screenshots": "node tests/smoke.cjs --shots",
-    "android:copy": "node scripts/copy-web.cjs"
+    "android:copy": "node scripts/copy-web.cjs",
+    "update-manifest": "node scripts/make-update.cjs"
   },
   "devDependencies": {
     "playwright": "^1.40.0"

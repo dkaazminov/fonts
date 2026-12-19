@@ -38,6 +38,7 @@
       });
       HL.store.on('reset', function () { self.render(); });
       HL.app.gps.on('status', function () { if (HL.app.current === 'settings') self.render(); });
+      HL.bus.on('update-status', function () { if (HL.app.current === 'settings') self.render(); });
     },
     show: function () { this.render(); },
     render: function () {
@@ -46,6 +47,23 @@
         var a = HL.apps.available() ? HL.apps.find(s[key]) : null;
         return '<div class="srow"><span class="sl">' + title + '<small>' + (a ? U.esc(a.label) : 'Не выбрано — спросим при первом нажатии') + '</small></span>' +
           '<button class="btn sm" data-do="pick" data-kind="' + kind + '">Выбрать</button></div>';
+      }
+      function updCard() {
+        var u = HL.app.update;
+        if (!u) return '';
+        var st = ({ idle: 'Проверка через несколько секунд после запуска', checking: 'Проверка…', downloading: 'Загрузка обновления…',
+          uptodate: 'Установлена последняя версия', updated: 'Обновлено — интерфейс перезапустится на главном экране',
+          apk: 'Доступна новая версия приложения', 'apk-downloading': 'Загрузка новой версии приложения…',
+          error: 'Нет связи с сервером обновлений' })[u.status] || u.status;
+        var when = u.lastCheck ? ' · проверено в ' + U.fmtTime(new Date(u.lastCheck)) : '';
+        return '<div class="card"><div class="panel-h">Обновления</div>' +
+          '<div class="srow"><span class="sl">Автообновление с GitHub<small>' + U.esc(st) + when + '</small></span>' +
+            '<button class="btn sm" data-do="checkUpd"' + (u.status === 'checking' || u.status === 'downloading' ? ' disabled' : '') + '>Проверить</button></div>' +
+          (u.apkAvailable ? '<div class="srow"><span class="sl">Новая версия приложения<small>Скачается и откроется установщик — нажмите «Установить»</small></span>' +
+            '<button class="btn sm primary" data-do="installUpd">Установить</button></div>' : '') +
+          '<div class="srow"><span class="sl">Версия интерфейса<small>' + U.esc(u.webId) + (u.ota ? ' · получена по воздуху' : ' · встроенная в APK') +
+            (u.error && u.status === 'error' ? ' · ' + U.esc(u.error) : '') + '</small></span></div>' +
+        '</div>';
       }
       this.el.innerHTML = '<div class="set">' +
         (live ? '' : '<div class="card"><div class="panel-h">Режим работы</div>' +
@@ -86,6 +104,7 @@
           '<div class="srow"><span class="sl">Музыка<small>Имя пакета; пусто — системный выбор</small></span><input type="text" name="musicPackage" placeholder="com.example.player" value="' + U.esc(s.musicPackage) + '"></div>' +
           '<div class="srow"><span class="sl">Навигация<small>Имя пакета; пусто — системный выбор</small></span><input type="text" name="navPackage" placeholder="ru.yandex.yandexnavi" value="' + U.esc(s.navPackage) + '"></div>' +
         '</div>') +
+        updCard() +
         '<div class="card"><div class="panel-h">' + (live ? 'Данные' : 'Тестирование и данные') + '</div>' +
           (live ? '' : '<div class="srow"><span class="sl">Проверка адаптивности<small>800×480 · 1024×600 · 1280×720 · 1920×720</small></span><button class="btn sm" data-do="preview">Открыть</button></div>') +
           '<div class="srow"><span class="sl">Сбросить все настройки</span><button class="btn sm danger" data-do="resetAll">Сбросить</button></div>' +
@@ -96,6 +115,8 @@
     },
     action: function (a, b) {
       var self = this;
+      if (a === 'checkUpd') HL.app.checkUpdates();
+      if (a === 'installUpd' && window.AndroidBridge.installUpdate) { window.AndroidBridge.installUpdate(); HL.ui.toast('Загрузка новой версии…', 'info'); }
       if (a === 'pick') HL.modules.launcher.openPicker(b.getAttribute('data-kind'), function () { self.render(); });
       if (a === 'demo') HL.modules.demoPanel.open();
       if (a === 'editLayout') { HL.app.go('dashboard'); setTimeout(function () { HL.modules.dashboard.setEditing(true); }, 50); }

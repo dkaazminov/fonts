@@ -2,7 +2,7 @@
 (function (HL) {
   'use strict';
   var U = HL.util;
-  HL.VERSION = '0.4.0';
+  HL.VERSION = '0.5.0';
   var SCREENS = ['dashboard', 'climate', 'dvr', 'monitor', 'diagnostics', 'settings'];
   var TITLES = { dashboard: '', climate: 'КЛИМАТ', dvr: 'ВИДЕОРЕГИСТРАТОР', monitor: 'ДАТЧИКИ', diagnostics: 'ДИАГНОСТИКА', settings: 'НАСТРОЙКИ' };
 
@@ -14,6 +14,9 @@
       var live = HL.LIVE;   // APK на магнитоле: никаких DEMO-данных
       document.body.classList.toggle('live', live);
       if (HL.apps.available()) HL.apps.load();
+      if (window.AndroidBridge && window.AndroidBridge.getUpdateStatus) {
+        try { this.update = JSON.parse(window.AndroidBridge.getUpdateStatus()); } catch (e) {}
+      }
       var demoObd = new HL.DemoOBDAdapter(), elm = new HL.ELM327Adapter(null);
       this.obdAdapters = live ? [elm, new HL.ToyotaTDIAdapter()] : [demoObd, elm, new HL.ToyotaTDIAdapter()];
       this.can = new HL.UnverifiedCANAdapter();
@@ -86,6 +89,7 @@
       if (HL.modules[name].show) HL.modules[name].show();
       if (!initial && location.hash !== '#/' + name) history.replaceState(null, '', '#/' + name);
       HL.bus.emit('screen', name);
+      if (name === 'dashboard') this._tryReload();
     },
 
     bindNav: function () {
@@ -152,6 +156,36 @@
     },
 
     /** Унифицированная обработка результата климат-команды (ошибки — в тост). */
+    /* ---- обновления по воздуху (APK): MainActivity сообщает о каждом шаге ---- */
+    update: null,
+    onUpdateStatus: function (st) {
+      var prev = app.update; app.update = st;
+      HL.bus.emit('update-status', st);
+      if (st.status === 'updated' && (!prev || prev.status !== 'updated')) {
+        HL.ui.toast('Лаунчер обновлён — перезапуск интерфейса', 'ok');
+        app._reloadPending = true;
+        app._tryReload();
+      }
+      if (st.apkAvailable && (!prev || prev.apkAvailable !== st.apkAvailable)) {
+        HL.ui.toast('Есть новая версия приложения: Настройки → Обновления', 'info');
+      }
+      if (st.status === 'error' && prev && prev.status === 'checking' && app._manualCheck) HL.ui.toast('Обновление: ' + st.error, 'error');
+      if (st.status === 'uptodate' && app._manualCheck) HL.ui.toast('Установлена последняя версия', 'ok');
+      if (st.status !== 'checking' && st.status !== 'downloading') app._manualCheck = false;
+    },
+    /** Перезагружаем интерфейс только на главном экране, когда ничего не открыто. */
+    _tryReload: function () {
+      if (!app._reloadPending) return;
+      var busy = app.current !== 'dashboard' || HL.modules.launcher.isOpen || HL.modules.dashboard.editing || document.querySelector('#modal.open');
+      if (busy) return;
+      app._reloadPending = false;
+      setTimeout(function () { location.reload(); }, 1500);
+    },
+    checkUpdates: function () {
+      if (!window.AndroidBridge || !window.AndroidBridge.checkUpdates) return;
+      app._manualCheck = true; window.AndroidBridge.checkUpdates();
+    },
+
     /** Все команды климата от пользователя проходят здесь; звук — по фактическому изменению. */
     climateCmd: function (p) {
       if (!p || !p.then) return;

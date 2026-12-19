@@ -33,7 +33,7 @@ import java.nio.charset.StandardCharsets;
  * Оболочка WebView для веб-лаунчера.
  *
  * Страница грузится из assets через WebViewAssetLoader по адресу
- * https://appassets.androidplatform.net/assets/web/index.html — это локальный
+ * https://appassets.androidplatform.net/app/index.html — это локальный
  * виртуальный домен, сеть не используется (разрешения INTERNET у приложения нет).
  *
  * AndroidBridge намеренно НЕ даёт доступа к Bluetooth, USB, CAN или камерам
@@ -42,12 +42,17 @@ import java.nio.charset.StandardCharsets;
  */
 public class MainActivity extends Activity {
 
-    private static final String START_URL = "https://appassets.androidplatform.net/assets/web/index.html";
+    // Интерфейс: скачанное обновление (files/web) или встроенная копия (assets/web) — см. WebUpdater
+    private static final String START_URL = "https://appassets.androidplatform.net/app/index.html";
+    private static final long CHECK_EVERY_MS = 30 * 60 * 1000;
 
     private WebView web;
     private GpsSpeed gps;
     private InstalledApps apps;
     private BroadcastReceiver pkgReceiver;
+    private WebUpdater updater;
+    private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private long lastCheckAt;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -56,7 +61,12 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         apps = new InstalledApps(this);
+        updater = new WebUpdater(this, json -> {
+            if (web != null) web.post(() -> web.evaluateJavascript(
+                    "window.HL&&HL.app&&HL.app.onUpdateStatus&&HL.app.onUpdateStatus(" + json + ")", null));
+        });
         final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
+                .addPathHandler("/app/", updater)
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
                 .addPathHandler("/appicon/", apps)   // иконки приложений для меню
                 .build();
@@ -136,10 +146,28 @@ public class MainActivity extends Activity {
     protected void onStart() {
         super.onStart();
         if (gps != null) gps.resume();
+        scheduleChecks();
+    }
+
+    /** Проверка обновлений: через 15 с после показа и далее каждые 30 минут, пока лаунчер на экране. */
+    private final Runnable checkTask = new Runnable() {
+        @Override
+        public void run() {
+            lastCheckAt = System.currentTimeMillis();
+            updater.checkAsync();
+            handler.postDelayed(this, CHECK_EVERY_MS);
+        }
+    };
+
+    private void scheduleChecks() {
+        handler.removeCallbacks(checkTask);
+        long since = System.currentTimeMillis() - lastCheckAt;
+        handler.postDelayed(checkTask, since > CHECK_EVERY_MS ? 15000 : CHECK_EVERY_MS - since);
     }
 
     @Override
     protected void onStop() {
+        handler.removeCallbacks(checkTask);
         if (gps != null) gps.pause();
         super.onStop();
     }
@@ -220,6 +248,31 @@ public class MainActivity extends Activity {
                 return false;
             }
         }
+
+        /** Отправить текст через «Поделиться» (Telegram и т. п.) — для отчёта о магнитоле. */
+        @JavascriptInterface
+        public boolean shareText(String subject, String text) {
+            try {
+                Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(Intent.EXTRA_SUBJECT, subject)
+                        .putExtra(Intent.EXTRA_TEXT, text);
+                if (send.resolveActivity(getPackageManager()) == null) return false;
+                startActivity(Intent.createChooser(send, subject).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        /** Обновления с GitHub: состояние, проверка сейчас, установка новой версии APK. */
+        @JavascriptInterface
+        public String getUpdateStatus() { return updater.statusJson(); }
+
+        @JavascriptInterface
+        public void checkUpdates() { lastCheckAt = System.currentTimeMillis(); updater.checkAsync(); }
+
+        @JavascriptInterface
+        public void installUpdate() { updater.installApkAsync(); }
 
         /** Все приложения магнитолы для меню. */
         @JavascriptInterface
