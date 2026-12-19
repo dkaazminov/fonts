@@ -33,7 +33,8 @@ import java.nio.charset.StandardCharsets;
  * https://appassets.androidplatform.net/assets/web/index.html — это локальный
  * виртуальный домен, сеть не используется (разрешения INTERNET у приложения нет).
  *
- * AndroidBridge намеренно НЕ даёт доступа к Bluetooth, USB, CAN или камерам:
+ * AndroidBridge намеренно НЕ даёт доступа к Bluetooth, USB, CAN или камерам
+ * (GPS — это приёмник самой магнитолы, читается только скорость):
  * подключение реальных устройств автомобиля заблокировано до проверки совместимости.
  */
 public class MainActivity extends Activity {
@@ -41,6 +42,7 @@ public class MainActivity extends Activity {
     private static final String START_URL = "https://appassets.androidplatform.net/assets/web/index.html";
 
     private WebView web;
+    private GpsSpeed gps;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -74,6 +76,7 @@ public class MainActivity extends Activity {
                 return !"appassets.androidplatform.net".equals(request.getUrl().getHost());
             }
         });
+        gps = new GpsSpeed(this, web);
         web.addJavascriptInterface(new Bridge(), "AndroidBridge");
         setContentView(web);
         hideSystemUi();
@@ -100,7 +103,28 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        if (gps != null) gps.resume();
+    }
+
+    @Override
+    protected void onStop() {
+        if (gps != null) gps.pause();
+        super.onStop();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode == GpsSpeed.PERMISSION_REQUEST && gps != null) {
+            gps.onPermissionResult(results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED);
+        }
+    }
+
+    @Override
     protected void onDestroy() {
+        if (gps != null) gps.pause();
         if (web != null) web.destroy();
         super.onDestroy();
     }
@@ -165,6 +189,17 @@ public class MainActivity extends Activity {
                 return false;
             }
         }
+
+        /** Скорость по GPS магнитолы (только чтение). */
+        @JavascriptInterface
+        public void startGps() { gps.start(); }
+
+        @JavascriptInterface
+        public void stopGps() { gps.stop(); }
+
+        /** Сведения о магнитоле для раздела «Диагностика → Магнитола» (только чтение). */
+        @JavascriptInterface
+        public String getHeadUnitInfo() { return HeadUnitInfo.collect(MainActivity.this); }
 
         @JavascriptInterface
         public void keepScreenOn(final boolean on) {

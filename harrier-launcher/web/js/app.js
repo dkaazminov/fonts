@@ -2,7 +2,7 @@
 (function (HL) {
   'use strict';
   var U = HL.util;
-  HL.VERSION = '0.1.0';
+  HL.VERSION = '0.3.0';
   var SCREENS = ['dashboard', 'climate', 'dvr', 'monitor', 'diagnostics', 'settings'];
   var TITLES = { dashboard: '', climate: 'КЛИМАТ', dvr: 'ВИДЕОРЕГИСТРАТОР', monitor: 'ДАТЧИКИ', diagnostics: 'ДИАГНОСТИКА', settings: 'НАСТРОЙКИ' };
 
@@ -20,6 +20,7 @@
       this.cameras.register(new HL.UvcCameraAdapter());
       this.cameras.register(new HL.AhdCameraAdapter());
 
+      this.gps = HL.gps = new HL.Gps();
       this.vehicle = new HL.VehicleService();
       this.vehicle.setObdAdapter(demoObd);
 
@@ -52,6 +53,9 @@
         var o = app.vehicle.obd;
         if (plugged && o.status !== 'connected' && o.status !== 'connecting') app.vehicle.connect().catch(function () {});
       });
+
+      this.gps.start();
+      HL.store.on('change:speedSource', function () { app.gps.start(); });
 
       this.tickClock(); setInterval(this.tickClock, 1000);
       this.go(this.screenFromHash() || 'dashboard', true);

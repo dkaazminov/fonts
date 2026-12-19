@@ -29,6 +29,7 @@
     sound: true,               // звуки нажатий
     soundVolume: 60,           // 0..100
     soundTheme: 'soft',        // soft | digital | mech
+    speedSource: 'gps',        // gps (в APK — приёмник магнитолы) | demo
     steering: 'right',         // правый руль — JDM Harrier
     engine: '1MZ-FE',          // 1MZ-FE (3.0 V6) | 5S-FE (2.2 I4)
     carImage: null,            // dataURL пользовательского фото

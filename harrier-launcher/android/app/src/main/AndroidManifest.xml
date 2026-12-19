@@ -5,6 +5,14 @@
          Нет Bluetooth/USB/CAMERA: подключение к реальным устройствам автомобиля
          заблокировано до отдельной проверки совместимости (см. README). -->
 
+    <!-- GPS-приёмник самой магнитолы: скорость на главном экране (только чтение). -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <!-- Список установленных приложений: поиск CAN-приложения прошивки для отчёта «Магнитола»
+         и запуск музыки/навигации. Только чтение. -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />

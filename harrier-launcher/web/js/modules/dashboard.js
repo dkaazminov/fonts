@@ -140,6 +140,7 @@
       this.build();
       this.bindEdit();
       HL.app.vehicle.on('update', function () { if (self.active) self.update(); });
+      HL.app.gps.on('update', function () { if (self.active) self.update(); });
       HL.store.on('change:layout', function () { self.build(); });
       HL.store.on('change:carImage', function () { self.updateCar(); });
       HL.store.on('change:engine', function () { self.updateEngine(); });
@@ -187,11 +188,20 @@
       var svc = HL.app.vehicle, el = this.el, eng = HL.demoSim.engine();
       var sp = svc.entry('speed'), rp = svc.entry('rpm');
       var speed = sp ? sp.value : null, rpm = rp ? rp.value : null;
+      var g = HL.app.gps, useGps = g.active(), src = sp && sp.value !== null ? (sp.demo ? 'DEMO' : 'OBD') : '';
+      if (useGps) {
+        // реальная скорость с GPS магнитолы; виртуальные обороты на реальной машине не показываем
+        speed = g.speed;
+        src = g.status === 'fix' ? 'GPS' + (g.sats ? ' · ' + g.sats + ' спутн.' : '') :
+          ({ searching: 'GPS · поиск спутников', denied: 'GPS · нет разрешения', disabled: 'GPS · выключен в Android' })[g.status] || 'GPS';
+      }
+      U.$('[data-h=rpmbox]', el).classList.toggle('gps', useGps);
+      U.$('[data-h=src]', el).classList.toggle('live', useGps && g.status === 'fix');
       U.setText(U.$('[data-h=speed]', el), speed === null ? '--' : String(Math.round(speed)));
       U.setText(U.$('[data-h=rpm]', el), rpm === null ? '-- об/мин' : U.fmtNum(Math.round(rpm / 10) * 10) + ' об/мин');
       U.$('[data-h=rpmbar]', el).style.width = (rpm === null ? 0 : U.clamp(rpm / eng.max, 0, 1) * 100).toFixed(1) + '%';
       U.$('[data-h=rpmbox]', el).classList.toggle('red', rpm !== null && rpm >= eng.red);
-      U.setText(U.$('[data-h=src]', el), sp && sp.value !== null ? (sp.demo ? 'DEMO' : 'OBD') : '');
+      U.setText(U.$('[data-h=src]', el), src);
       var out = svc.get('outside');
       U.setText(U.$('[data-h=out]', el), out === null ? '--' : String(Math.round(out)));
       this.renderAlerts(svc);

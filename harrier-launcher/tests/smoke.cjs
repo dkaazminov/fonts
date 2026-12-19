@@ -268,10 +268,54 @@ async function nav(page, s) {
   ok((await snd()).count === c0, 'Выключенные звуки не играют');
   await page.evaluate(() => HL.store.reset());
 
+  console.log('\n[13] Скорость по GPS (APK, мост Android подменён)');
+  const gctx = await browser.newContext({ viewport: { width: 1024, height: 600 } });
+  await gctx.addInitScript(() => {
+    window.__gps = { started: 0, stopped: 0 };
+    window.AndroidBridge = {
+      startGps() { window.__gps.started++; }, stopGps() { window.__gps.stopped++; },
+      getPlatformInfo() { return '{"platform":"android"}'; }, launchApp() { return true; }, saveText() { return true; },
+      keepScreenOn() {},
+      getHeadUnitInfo() { return JSON.stringify({ manufacturer: 'UNISOC', model: 'TEST-8141', release: '10', sdk: 29, display: 'test-fw',
+        hardware: 'ums512', board: 'test', webview: 'com.android.webview 83.0',
+        canPackages: [{ pkg: 'com.syu.canbus', label: 'Canbus', system: true }], canProps: ['[persist.sys.canbus]: [toyota]'] }); }
+    };
+  });
+  const gp = await gctx.newPage();
+  gp.on('pageerror', e => errors.push('gps: ' + e.message));
+  await gp.goto(URL); await wait(gp, 1200);
+  const heroSpeed = () => gp.evaluate(() => ({ v: document.querySelector('[data-h=speed]').textContent, src: document.querySelector('[data-h=src]').textContent,
+    gpsCls: document.querySelector('[data-h=rpmbox]').classList.contains('gps') }));
+  ok(await gp.evaluate(() => window.__gps.started) === 1, 'В APK GPS запускается при старте');
+  let hs = await heroSpeed();
+  ok(hs.v === '--' && /поиск/.test(hs.src) && hs.gpsCls, 'До сигнала: «--» и «поиск спутников», обороты скрыты', hs);
+  await gp.evaluate(() => HL.gps._fix(50 / 3.6, 4, 9)); await wait(gp, 100);
+  hs = await heroSpeed();
+  ok(hs.v === '50' && hs.src === 'GPS · 9 спутн.', 'Скорость с GPS на главном экране', hs);
+  await gp.evaluate(() => HL.gps._fix(0.3, 4, 9)); await gp.evaluate(() => HL.gps._fix(0.2, 4, 9)); await gp.evaluate(() => HL.gps._fix(0.1, 4, 9));
+  await wait(gp, 100);
+  ok((await heroSpeed()).v === '0', 'На стоянке дрожание GPS не показывается (0)');
+  await wait(gp, 5200);
+  hs = await heroSpeed();
+  ok(hs.v === '--' && /поиск/.test(hs.src), 'Пропал сигнал — скорость не «замерзает»', hs);
+  await gp.evaluate(() => HL.gps._status('denied')); await wait(gp, 100);
+  ok(/нет разрешения/.test((await heroSpeed()).src), 'Нет разрешения — понятная подпись');
+  await gp.evaluate(() => HL.store.set('speedSource', 'demo')); await wait(gp, 600);
+  hs = await heroSpeed();
+  ok(hs.src === 'DEMO' && !hs.gpsCls && await gp.evaluate(() => window.__gps.stopped) >= 1, 'Переключение на DEMO останавливает GPS', hs);
+  await gp.evaluate(() => HL.store.set('speedSource', 'gps')); await wait(gp, 100);
+  ok(await gp.evaluate(() => window.__gps.started) === 2, 'Возврат на GPS запускает его снова');
+  await gp.evaluate(() => { HL.app.go('diagnostics'); HL.modules.diagnostics.open('unit'); }); await wait(gp, 300);
+  const unitTxt = await gp.evaluate(() => document.querySelector('#scr-diagnostics [data-body]').textContent);
+  ok(/TEST-8141/.test(unitTxt) && /com\.syu\.canbus/.test(unitTxt) && /persist\.sys\.canbus/.test(unitTxt), 'Вкладка «Магнитола» показывает прошивку и CAN-приложения');
+  await gctx.close();
+  // в браузере без моста GPS недоступен — остаётся DEMO
+  ok(await page.evaluate(() => HL.gps.status === 'unavailable' && !HL.gps.active()), 'В браузере скорость — DEMO');
+
   ok(errors.length === 0, 'Нет ошибок JavaScript в консоли', errors);
 
   if (SHOTS) {
-    console.log('\n[13] Скриншоты');
+    console.log('\n[14] Скриншоты');
     const out = path.resolve(__dirname, '../docs/screenshots');
     for (const [w, h] of [[1024, 600], [800, 480], [1280, 720]]) {
       const p = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: w === 1024 ? 2 : 1 });

@@ -7,7 +7,8 @@
     { id: 'params', name: 'Параметры', icon: 'list' },
     { id: 'dtc', name: 'Ошибки', icon: 'warn' },
     { id: 'sensors', name: 'Датчики', icon: 'check' },
-    { id: 'log', name: 'Журнал', icon: 'clock' }
+    { id: 'log', name: 'Журнал', icon: 'clock' },
+    { id: 'unit', name: 'Магнитола', icon: 'list' }
   ];
 
   var diag = {
@@ -166,6 +167,7 @@
       }
       if (a === 'checkSensors') this.checkSensors();
       if (a === 'exportLog') this.exportLog();
+      if (a === 'saveUnit') this.saveUnitReport();
       if (a === 'clearLog') HL.diagLog.clear();
     },
 
@@ -202,6 +204,38 @@
           });
         })();
       });
+    },
+
+    /* ---- «Магнитола»: только чтение сведений о прошивке и CAN-приложениях ---- */
+    unitInfo: function () {
+      var b = window.AndroidBridge;
+      if (!b || !b.getHeadUnitInfo) return null;
+      try { return JSON.parse(b.getHeadUnitInfo()); } catch (e) { return { error: String(e) }; }
+    },
+    tab_unit: function () {
+      var g = HL.app.gps, gpsRow = '<div class="srow"><span class="sl">GPS-приёмник<small>' + U.esc(HL.Gps.statusText(g.status)) +
+        (g.satsVisible !== null ? ' · видно спутников: ' + g.satsVisible : '') + (g.accuracy !== null ? ' · точность ' + Math.round(g.accuracy) + ' м' : '') + '</small></span></div>';
+      var info = this.unitInfo();
+      if (!info) return '<h3 class="dh">Магнитола</h3>' + gpsRow +
+        '<p class="muted">Сведения о магнитоле и CAN-приложениях доступны в APK. Откройте этот раздел на магнитоле и нажмите «Сохранить отчёт».</p>';
+      if (info.error) return '<h3 class="dh">Магнитола</h3><p class="muted">Ошибка чтения: ' + U.esc(info.error) + '</p>';
+      var rows = [['Модель', info.manufacturer + ' ' + info.model], ['Android', info.release + ' (API ' + info.sdk + ')'],
+        ['Прошивка', info.display], ['Платформа', info.hardware + ' · ' + info.board], ['WebView', info.webview || '—']]
+        .map(function (r) { return '<div class="srow"><span class="sl">' + r[0] + '</span><span class="mono">' + U.esc(r[1] || '—') + '</span></div>'; }).join('');
+      var can = (info.canPackages || []).map(function (p) { return '<li><b>' + U.esc(p.label) + '</b> <span class="mono">' + U.esc(p.pkg) + '</span></li>'; }).join('');
+      var props = (info.canProps || []).slice(0, 40).map(function (l) { return '<li class="mono">' + U.esc(l) + '</li>'; }).join('');
+      return '<h3 class="dh">Магнитола <button class="btn sm primary" data-do="saveUnit" style="float:right">Сохранить отчёт</button></h3>' +
+        '<p class="muted">Только чтение. Отчёт нужен, чтобы понять, как прошивка отдаёт данные CAN-декодера (климат, температура снаружи, двери).</p>' +
+        rows + gpsRow +
+        '<h4>Приложения, связанные с CAN и автомобилем</h4>' + (can ? '<ul class="plist">' + can + '</ul>' : '<p class="muted">Не найдено</p>') +
+        (props ? '<h4>Системные свойства</h4><ul class="plist">' + props + '</ul>' : '');
+    },
+    saveUnitReport: function () {
+      var info = this.unitInfo();
+      if (!info) { HL.ui.toast('Отчёт доступен в APK на магнитоле', 'info'); return; }
+      var text = 'Harrier Launcher ' + HL.VERSION + ' — отчёт о магнитоле\n' + new Date().toString() + '\n\n' + JSON.stringify(info, null, 2);
+      var ok = window.AndroidBridge.saveText('harrier-headunit-' + Date.now() + '.txt', text);
+      HL.ui.toast(ok ? 'Отчёт сохранён в «Загрузки»' : 'Не удалось сохранить отчёт', ok ? 'ok' : 'error');
     },
 
     exportLog: function () {

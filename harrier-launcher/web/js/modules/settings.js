@@ -37,6 +37,7 @@
         if (e.target.name === 'carFile' && e.target.files[0]) self.loadCarImage(e.target.files[0]);
       });
       HL.store.on('reset', function () { self.render(); });
+      HL.app.gps.on('status', function () { if (HL.app.current === 'settings') self.render(); });
     },
     show: function () { this.render(); },
     render: function () {
@@ -65,6 +66,7 @@
         '</div>' +
         '<div class="card"><div class="panel-h">Автомобиль</div>' +
           '<div class="srow"><span class="sl">Двигатель<small>Шкала тахометра и DEMO-профиль</small></span>' + seg('engine', [['1MZ-FE', '3.0 V6'], ['5S-FE', '2.2 I4']]) + '</div>' +
+          '<div class="srow"><span class="sl">Скорость на главном экране<small>' + U.esc(HL.Gps.statusText(HL.app.gps.status)) + '</small></span>' + seg('speedSource', [['gps', 'GPS'], ['demo', 'DEMO']]) + '</div>' +
           '<div class="srow"><span class="sl">Расположение руля<small>Для схемы климата</small></span>' + seg('steering', [['right', 'Правый (JDM)'], ['left', 'Левый']]) + '</div>' +
           '<div class="srow"><span class="car-thumb" style="background-image:url(\'' + (s.carImage || 'assets/img/harrier-1999.webp') + '\')"></span>' +
             '<span class="sl">Фото автомобиля<small>' + (s.carImage ? 'Своё фото' : 'Toyota Harrier 1999') + '</small></span>' +
