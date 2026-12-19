@@ -4,12 +4,15 @@
   var U = HL.util;
   var TABS = [
     { id: 'conn', name: 'Подключение', icon: 'obd' },
-    { id: 'params', name: 'Параметры', icon: 'list' },
-    { id: 'dtc', name: 'Ошибки', icon: 'warn' },
-    { id: 'sensors', name: 'Датчики', icon: 'check' },
+    { id: 'params', name: 'Параметры', icon: 'list', obd: true },
+    { id: 'dtc', name: 'Ошибки', icon: 'warn', obd: true },
+    { id: 'sensors', name: 'Датчики', icon: 'check', obd: true },
     { id: 'log', name: 'Журнал', icon: 'clock' },
     { id: 'unit', name: 'Магнитола', icon: 'list' }
   ];
+
+  // В рабочем режиме вкладки чтения OBD скрыты, пока OBD-адаптер не подключён
+  if (HL.LIVE) TABS = TABS.filter(function (t) { return !t.obd; });
 
   var diag = {
     tab: 'conn',
@@ -26,7 +29,7 @@
       HL.app.vehicle.on('supported', function () { if (self.tab === 'conn') self.render(); });
       HL.diagLog.on('entry', function (e) { if (self.tab === 'log') self.appendLog(e); });
       HL.diagLog.on('clear', function () { if (self.tab === 'log') self.render(); });
-      this.open('conn');
+      this.open(HL.LIVE ? 'unit' : 'conn');
     },
     show: function () { this.renderStatus(); },
     open: function (tab) {

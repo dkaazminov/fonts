@@ -2,7 +2,10 @@ package ru.harrier.launcher;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.BroadcastReceiver;
 import android.content.ContentValues;
+import android.content.Context;
+import android.content.IntentFilter;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -43,6 +46,8 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private GpsSpeed gps;
+    private InstalledApps apps;
+    private BroadcastReceiver pkgReceiver;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -50,8 +55,10 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
+        apps = new InstalledApps(this);
         final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+                .addPathHandler("/appicon/", apps)   // иконки приложений для меню
                 .build();
 
         web = new WebView(this);
@@ -81,6 +88,29 @@ public class MainActivity extends Activity {
         setContentView(web);
         hideSystemUi();
         web.loadUrl(START_URL);
+
+        // установили / удалили приложение — обновить меню
+        pkgReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context c, Intent i) {
+                apps.clearIcons();
+                web.evaluateJavascript("window.HL&&HL.apps&&HL.apps.load()", null);
+            }
+        };
+        IntentFilter f = new IntentFilter();
+        f.addAction(Intent.ACTION_PACKAGE_ADDED);
+        f.addAction(Intent.ACTION_PACKAGE_REMOVED);
+        f.addAction(Intent.ACTION_PACKAGE_CHANGED);
+        f.addDataScheme("package");
+        registerReceiver(pkgReceiver, f);
+    }
+
+    /** Кнопка «Домой» магнитолы, когда лаунчер уже открыт: на главный экран. */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (web != null) web.evaluateJavascript(
+                "window.HL&&HL.app&&(HL.ui.closeModal(),HL.modules.launcher.close(),HL.app.go('dashboard'))", null);
     }
 
     private void hideSystemUi() {
@@ -125,6 +155,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (gps != null) gps.pause();
+        if (pkgReceiver != null) try { unregisterReceiver(pkgReceiver); } catch (Exception ignored) { }
         if (web != null) web.destroy();
         super.onDestroy();
     }
@@ -189,6 +220,13 @@ public class MainActivity extends Activity {
                 return false;
             }
         }
+
+        /** Все приложения магнитолы для меню. */
+        @JavascriptInterface
+        public String getApps() { return apps.list(); }
+
+        @JavascriptInterface
+        public boolean launchComponent(String pkg, String cls) { return apps.launch(pkg, cls); }
 
         /** Скорость по GPS магнитолы (только чтение). */
         @JavascriptInterface

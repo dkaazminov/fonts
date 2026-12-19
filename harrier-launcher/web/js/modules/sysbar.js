@@ -8,21 +8,26 @@
     init: function (el) {
       CA = HL.ClimateAdapter;
       this.el = el;
+      // В рабочем режиме (APK) кнопки виртуального климата и регистратора скрыты:
+      // управлять климатом с экрана нельзя, а камеры к лаунчеру пока не подключены.
+      var lh = HL.LIVE ? ' live-hide' : '';
       el.innerHTML =
         '<button class="sb-btn" data-sb="back" aria-label="Назад">' + U.icon('back') + '</button>' +
         '<button class="sb-btn" data-sb="home" aria-label="Главная">' + U.icon('home') + '</button>' +
         '<span class="sb-sep"></span>' +
-        '<div class="sb-temp"><button data-t="-1" aria-label="Холоднее">' + U.icon('left') + '</button>' +
+        (HL.LIVE ? '<button class="sb-btn" data-launch="navigation" aria-label="Навигация">' + U.icon('nav') + '</button>' +
+          '<button class="sb-btn" data-launch="music" aria-label="Музыка">' + U.icon('music') + '</button>' : '') +
+        '<div class="sb-temp' + lh + '"><button data-t="-1" aria-label="Холоднее">' + U.icon('left') + '</button>' +
           '<span class="num" data-sbv="temp">--</span>' +
           '<button data-t="1" aria-label="Теплее">' + U.icon('right') + '</button></div>' +
-        '<button class="sb-btn" data-sb="climate" aria-label="Климат">' + U.icon('fan') + '</button>' +
-        '<button class="sb-btn" data-a="ac" aria-label="A/C">' + U.icon('snow') + '</button>' +
-        '<button class="sb-btn" data-a="auto" aria-label="AUTO">' + U.icon('auto') + '</button>' +
-        '<button class="sb-btn" data-a="frontDefrost" aria-label="Обдув лобового стекла">' + U.icon('defrost') + '</button>' +
-        '<button class="sb-btn" data-a="rearDefog" aria-label="Обогрев заднего стекла">' + U.icon('rear') + '</button>' +
-        '<button class="sb-btn" data-a="recirc" aria-label="Рециркуляция">' + U.icon('recirc') + '</button>' +
+        '<button class="sb-btn' + lh + '" data-sb="climate" aria-label="Климат">' + U.icon('fan') + '</button>' +
+        '<button class="sb-btn' + lh + '" data-a="ac" aria-label="A/C">' + U.icon('snow') + '</button>' +
+        '<button class="sb-btn' + lh + '" data-a="auto" aria-label="AUTO">' + U.icon('auto') + '</button>' +
+        '<button class="sb-btn' + lh + '" data-a="frontDefrost" aria-label="Обдув лобового стекла">' + U.icon('defrost') + '</button>' +
+        '<button class="sb-btn' + lh + '" data-a="rearDefog" aria-label="Обогрев заднего стекла">' + U.icon('rear') + '</button>' +
+        '<button class="sb-btn' + lh + '" data-a="recirc" aria-label="Рециркуляция">' + U.icon('recirc') + '</button>' +
         '<span class="sb-grow"></span>' +
-        '<button class="sb-btn" data-sb="dvr" aria-label="Регистратор">' + U.icon('cam') + '</button>' +
+        '<button class="sb-btn' + lh + '" data-sb="dvr" aria-label="Регистратор">' + U.icon('cam') + '</button>' +
         '<button class="sb-btn" data-sb="apps" aria-label="Приложения">' + U.icon('apps') + '</button>';
 
       var c = HL.app.climate;

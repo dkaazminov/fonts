@@ -28,12 +28,11 @@
   Gps.prototype.bridge = function () { var b = window.AndroidBridge; return b && b.startGps ? b : null; };
   Gps.prototype.available = function () { return !!this.bridge(); };
   /** Используется ли GPS как источник скорости на главном экране. */
-  Gps.prototype.active = function () { return this.available() && HL.store.get('speedSource') !== 'demo'; };
+  Gps.prototype.active = function () { return this.available(); };
 
   Gps.prototype.start = function () {
     var b = this.bridge();
     if (!b) { this._set('unavailable'); return; }
-    if (HL.store.get('speedSource') === 'demo') { this.stop(); this._set('off'); return; }
     this._set('searching');
     try { b.startGps(); } catch (e) { this._set('unavailable'); }
   };

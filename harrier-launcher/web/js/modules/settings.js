@@ -27,7 +27,7 @@
         if (k === 'soundTheme') HL.sound.play('on', { force: true });
       });
       U.on(el, '[data-accent]', function (e, b) { HL.store.set('accent', b.getAttribute('data-accent')); self.render(); });
-      U.on(el, '[data-do]', function (e, b) { self.action(b.getAttribute('data-do')); });
+      U.on(el, '[data-do]', function (e, b) { self.action(b.getAttribute('data-do'), b); });
       el.addEventListener('input', function (e) {
         if (e.target.name === 'brightness') { HL.ui.paintRange(e.target); HL.store.set('brightness', +e.target.value); }
         if (e.target.name === 'soundVolume') { HL.ui.paintRange(e.target); HL.store.set('soundVolume', +e.target.value); U.setText(U.$('[data-vol]', el), e.target.value + '%'); HL.sound.play('tick'); }
@@ -41,13 +41,18 @@
     },
     show: function () { this.render(); },
     render: function () {
-      var s = HL.store.all(), info = HL.platform.info();
+      var s = HL.store.all(), info = HL.platform.info(), live = HL.LIVE;
+      function appRow(kind, key, title) {
+        var a = HL.apps.available() ? HL.apps.find(s[key]) : null;
+        return '<div class="srow"><span class="sl">' + title + '<small>' + (a ? U.esc(a.label) : 'Не выбрано — спросим при первом нажатии') + '</small></span>' +
+          '<button class="btn sm" data-do="pick" data-kind="' + kind + '">Выбрать</button></div>';
+      }
       this.el.innerHTML = '<div class="set">' +
-        '<div class="card"><div class="panel-h">Режим работы</div>' +
+        (live ? '' : '<div class="card"><div class="panel-h">Режим работы</div>' +
           '<div class="srow"><span class="sl">DEMO MODE<small>Все показатели, климат и камеры — виртуальные, помечены DEMO</small></span>' + HL.ui.switchHtml('demoMode', true, true) + '</div>' +
           '<div class="srow"><span class="sl">Аппаратный режим<small>Заблокирован до отдельной проверки совместимости оборудования</small></span>' + HL.ui.switchHtml('hardwareMode', false, true) + '</div>' +
           '<div class="srow"><span class="sl">DEMO-панель<small>Скорость, обороты, температуры, ошибки, сценарии</small></span><button class="btn sm primary" data-do="demo">Открыть</button></div>' +
-        '</div>' +
+        '</div>') +
         '<div class="card"><div class="panel-h">Рабочий стол</div>' +
           '<div class="srow"><span class="sl">Расположение виджетов<small>Или удерживайте любой виджет на главном экране</small></span><button class="btn sm" data-do="editLayout">' + U.icon('grid') + 'Настроить</button></div>' +
           '<div class="srow"><span class="sl">Сбросить расположение</span><button class="btn sm" data-do="resetLayout">Сбросить</button></div>' +
@@ -65,28 +70,33 @@
           '<div class="srow' + (s.sound ? '' : ' dim') + '"><span class="sl">Стиль звука<small>Нажмите, чтобы послушать</small></span>' + seg('soundTheme', [['soft', 'Мягкий'], ['digital', 'Цифровой'], ['mech', 'Щелчок']]) + '</div>' +
         '</div>' +
         '<div class="card"><div class="panel-h">Автомобиль</div>' +
-          '<div class="srow"><span class="sl">Двигатель<small>Шкала тахометра и DEMO-профиль</small></span>' + seg('engine', [['1MZ-FE', '3.0 V6'], ['5S-FE', '2.2 I4']]) + '</div>' +
-          '<div class="srow"><span class="sl">Скорость на главном экране<small>' + U.esc(HL.Gps.statusText(HL.app.gps.status)) + '</small></span>' + seg('speedSource', [['gps', 'GPS'], ['demo', 'DEMO']]) + '</div>' +
-          '<div class="srow"><span class="sl">Расположение руля<small>Для схемы климата</small></span>' + seg('steering', [['right', 'Правый (JDM)'], ['left', 'Левый']]) + '</div>' +
+          '<div class="srow"><span class="sl">Двигатель<small>' + (live ? 'Подпись на главном экране' : 'Шкала тахометра и DEMO-профиль') + '</small></span>' + seg('engine', [['1MZ-FE', '3.0 V6'], ['5S-FE', '2.2 I4']]) + '</div>' +
+          '<div class="srow"><span class="sl">Скорость на главном экране<small>' + U.esc(HL.app.gps.available() ? HL.Gps.statusText(HL.app.gps.status) : 'DEMO — в APK берётся с GPS магнитолы') + '</small></span></div>' +
+          (live ? '' : '<div class="srow"><span class="sl">Расположение руля<small>Для схемы климата</small></span>' + seg('steering', [['right', 'Правый (JDM)'], ['left', 'Левый']]) + '</div>') +
           '<div class="srow"><span class="car-thumb" style="background-image:url(\'' + (s.carImage || 'assets/img/harrier-1999.webp') + '\')"></span>' +
             '<span class="sl">Фото автомобиля<small>' + (s.carImage ? 'Своё фото' : 'Toyota Harrier 1999') + '</small></span>' +
             '<label class="btn sm">Заменить<input type="file" name="carFile" accept="image/*" style="display:none"></label>' +
             (s.carImage ? '<button class="btn sm" data-do="resetCar">Сбросить</button>' : '') + '</div>' +
         '</div>' +
+        (HL.apps.available() ?
+        '<div class="card"><div class="panel-h">Приложения</div>' + appRow('music', 'musicPackage', 'Музыка') + appRow('navigation', 'navPackage', 'Навигация') +
+          '<div class="srow"><span class="sl">Избранное на главном экране<small>Удерживайте приложение в меню, чтобы закрепить или открепить</small></span></div>' +
+        '</div>' :
         '<div class="card"><div class="panel-h">Приложения (APK)</div>' +
           '<div class="srow"><span class="sl">Музыка<small>Имя пакета; пусто — системный выбор</small></span><input type="text" name="musicPackage" placeholder="com.example.player" value="' + U.esc(s.musicPackage) + '"></div>' +
           '<div class="srow"><span class="sl">Навигация<small>Имя пакета; пусто — системный выбор</small></span><input type="text" name="navPackage" placeholder="ru.yandex.yandexnavi" value="' + U.esc(s.navPackage) + '"></div>' +
-        '</div>' +
-        '<div class="card"><div class="panel-h">Тестирование и данные</div>' +
-          '<div class="srow"><span class="sl">Проверка адаптивности<small>800×480 · 1024×600 · 1280×720 · 1920×720</small></span><button class="btn sm" data-do="preview">Открыть</button></div>' +
+        '</div>') +
+        '<div class="card"><div class="panel-h">' + (live ? 'Данные' : 'Тестирование и данные') + '</div>' +
+          (live ? '' : '<div class="srow"><span class="sl">Проверка адаптивности<small>800×480 · 1024×600 · 1280×720 · 1920×720</small></span><button class="btn sm" data-do="preview">Открыть</button></div>') +
           '<div class="srow"><span class="sl">Сбросить все настройки</span><button class="btn sm danger" data-do="resetAll">Сбросить</button></div>' +
-          '<div class="srow"><span class="sl">Harrier Launcher ' + HL.VERSION + '<small>Платформа: ' + U.esc(info.platform) + ' · работает без интернета</small></span></div>' +
+          '<div class="srow"><span class="sl">Harrier Launcher ' + HL.VERSION + '<small>' + (live ? 'Рабочий режим' : 'DEMO') + ' · платформа: ' + U.esc(info.platform) + ' · работает без интернета</small></span></div>' +
         '</div>' +
       '</div>';
       U.$$('input[type=range]', this.el).forEach(HL.ui.paintRange);
     },
-    action: function (a) {
+    action: function (a, b) {
       var self = this;
+      if (a === 'pick') HL.modules.launcher.openPicker(b.getAttribute('data-kind'), function () { self.render(); });
       if (a === 'demo') HL.modules.demoPanel.open();
       if (a === 'editLayout') { HL.app.go('dashboard'); setTimeout(function () { HL.modules.dashboard.setEditing(true); }, 50); }
       if (a === 'resetLayout') { HL.store.set('layout', HL.store.defaults('layout')); HL.ui.toast('Расположение сброшено', 'ok'); }

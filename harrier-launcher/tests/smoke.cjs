@@ -271,10 +271,18 @@ async function nav(page, s) {
   console.log('\n[13] Скорость по GPS (APK, мост Android подменён)');
   const gctx = await browser.newContext({ viewport: { width: 1024, height: 600 } });
   await gctx.addInitScript(() => {
-    window.__gps = { started: 0, stopped: 0 };
+    window.__gps = { started: 0, stopped: 0 }; window.__launched = [];
     window.AndroidBridge = {
       startGps() { window.__gps.started++; }, stopGps() { window.__gps.stopped++; },
-      getPlatformInfo() { return '{"platform":"android"}'; }, launchApp() { return true; }, saveText() { return true; },
+      getPlatformInfo() { return '{"platform":"android"}'; }, saveText() { return true; },
+      launchApp(kind, pkg) { window.__launched.push(pkg); return true; },
+      launchComponent(pkg, cls) { window.__launched.push(pkg + '/' + cls); return true; },
+      getApps() { return JSON.stringify([
+        { pkg: 'ru.yandex.yandexnavi', cls: 'ru.yandex.yandexnavi.core.NavigatorActivity', label: 'Яндекс Навигатор' },
+        { pkg: 'ru.yandex.music', cls: 'ru.yandex.music.main.MainScreenActivity', label: 'Яндекс Музыка' },
+        { pkg: 'com.google.android.youtube', cls: 'com.google.android.youtube.app.honeycomb.Shell', label: 'YouTube' },
+        { pkg: 'com.android.settings', cls: 'com.android.settings.Settings', label: 'Настройки Android' },
+        { pkg: 'com.example.dvr', cls: 'com.example.dvr.Main', label: 'Регистратор' }]); },
       keepScreenOn() {},
       getHeadUnitInfo() { return JSON.stringify({ manufacturer: 'UNISOC', model: 'TEST-8141', release: '10', sdk: 29, display: 'test-fw',
         hardware: 'ums512', board: 'test', webview: 'com.android.webview 83.0',
@@ -300,11 +308,48 @@ async function nav(page, s) {
   ok(hs.v === '--' && /поиск/.test(hs.src), 'Пропал сигнал — скорость не «замерзает»', hs);
   await gp.evaluate(() => HL.gps._status('denied')); await wait(gp, 100);
   ok(/нет разрешения/.test((await heroSpeed()).src), 'Нет разрешения — понятная подпись');
-  await gp.evaluate(() => HL.store.set('speedSource', 'demo')); await wait(gp, 600);
-  hs = await heroSpeed();
-  ok(hs.src === 'DEMO' && !hs.gpsCls && await gp.evaluate(() => window.__gps.stopped) >= 1, 'Переключение на DEMO останавливает GPS', hs);
-  await gp.evaluate(() => HL.store.set('speedSource', 'gps')); await wait(gp, 100);
-  ok(await gp.evaluate(() => window.__gps.started) === 2, 'Возврат на GPS запускает его снова');
+
+  console.log('\n[14] Рабочий режим APK: без DEMO, все приложения');
+  await gp.evaluate(() => HL.gps._fix(30 / 3.6, 4, 8)); await wait(gp, 100);
+  const demoOn = () => gp.evaluate(() => [...document.querySelectorAll('#topbar *, #sysbar *, .screen.active *')]
+    .filter(e => e.offsetParent !== null && e.children.length === 0 && /DEMO/.test(e.textContent)).map(e => e.textContent.trim()));
+  let visibleDemo = await demoOn();
+  ok(visibleDemo.length === 0, 'На главном экране нет ни одной надписи DEMO', visibleDemo);
+  for (const scr of ['settings', 'diagnostics']) {
+    await gp.evaluate(s => HL.app.go(s), scr); await wait(gp, 300);
+    visibleDemo = await demoOn();
+    ok(visibleDemo.length === 0, 'Нет DEMO на экране ' + scr, visibleDemo);
+  }
+  await gp.evaluate(() => HL.app.go('dashboard')); await wait(gp, 200);
+  ok(await gp.evaluate(() => HL.LIVE && !HL.store.get('demoMode')), 'Рабочий режим включается сам в APK');
+  ok(await gp.evaluate(() => getComputedStyle(document.querySelector('#sysbar [data-a=ac]')).display === 'none' && !!document.querySelector('#sysbar [data-launch=navigation]')),
+    'На панели нет виртуального климата, есть навигация и музыка');
+  ok(await gp.evaluate(() => [...document.querySelectorAll('#dashSide > .w')].map(w => w.dataset.w).join()) === 'favs,music,nav', 'Справа: избранное, музыка, навигация');
+  const favLabels = await gp.evaluate(() => [...document.querySelectorAll('[data-w=favs] [data-fav] .app-l')].map(e => e.textContent));
+  ok(favLabels.includes('Яндекс Навигатор') && favLabels.includes('YouTube') && !favLabels.includes('Регистратор'), 'Избранное заполнилось известными приложениями', favLabels);
+  await gp.click('#sysbar [data-sb=apps]'); await wait(gp, 300);
+  const own = await gp.$$eval('#launcher .apps.own [data-app]', e => e.map(x => x.dataset.app));
+  ok(own.join() === 'diag,settings', 'В меню нет DEMO-разделов', own);
+  const all = await gp.$$eval('#launcher [data-pkg] .app-l', e => e.map(x => x.textContent));
+  ok(all.length === 5 && all[0] === 'Настройки Android' && all[4] === 'YouTube', 'В меню все приложения магнитолы по алфавиту', all);
+  await gp.click('#launcher [data-pkg="com.example.dvr/com.example.dvr.Main"]'); await wait(gp, 200);
+  ok(await gp.evaluate(() => window.__launched.pop() === 'com.example.dvr/com.example.dvr.Main' && !HL.modules.launcher.isOpen), 'Нажатие запускает приложение и закрывает меню');
+  await gp.click('#sysbar [data-sb=apps]'); await wait(gp, 300);
+  const dvrBtn = await gp.$('#launcher [data-pkg="com.example.dvr/com.example.dvr.Main"]');
+  const bb = await dvrBtn.boundingBox();
+  await gp.mouse.move(bb.x + bb.width / 2, bb.y + 20); await gp.mouse.down(); await wait(gp, 900); await gp.mouse.up(); await wait(gp, 200);
+  ok(await gp.evaluate(() => HL.store.get('favApps').includes('com.example.dvr/com.example.dvr.Main') && window.__launched.length === 0), 'Удержание закрепляет приложение, не запуская его');
+  await gp.click('#sysbar [data-sb=back]'); await wait(gp, 200);
+  ok(await gp.evaluate(() => [...document.querySelectorAll('[data-w=favs] .app-l')].some(e => e.textContent === 'Регистратор')), 'Закреплённое появилось на главном экране');
+  await gp.click('#sysbar [data-launch=music]'); await wait(gp, 300);
+  ok(await gp.evaluate(() => HL.modules.launcher.isOpen && HL.modules.launcher.pick === 'music'), 'Музыка в первый раз — выбор приложения');
+  const firstPick = await gp.$eval('#launcher [data-pkg] .app-l', e => e.textContent);
+  ok(firstPick === 'Яндекс Музыка', 'Музыкальные приложения предлагаются первыми', firstPick);
+  await gp.click('#launcher [data-pkg="ru.yandex.music/ru.yandex.music.main.MainScreenActivity"]'); await wait(gp, 200);
+  ok(await gp.evaluate(() => HL.store.get('musicPackage') === 'ru.yandex.music' && window.__launched.pop() === 'ru.yandex.music/ru.yandex.music.main.MainScreenActivity'), 'Выбор запоминается и приложение сразу открывается');
+  ok(await gp.$eval('[data-w=music] [data-sub]', e => e.textContent) === 'Яндекс Музыка', 'На плитке музыки — выбранное приложение');
+  await gp.click('#sysbar [data-launch=music]'); await wait(gp, 200);
+  ok(await gp.evaluate(() => !HL.modules.launcher.isOpen && window.__launched.pop() === 'ru.yandex.music'), 'Дальше музыка открывается сразу');
   await gp.evaluate(() => { HL.app.go('diagnostics'); HL.modules.diagnostics.open('unit'); }); await wait(gp, 300);
   const unitTxt = await gp.evaluate(() => document.querySelector('#scr-diagnostics [data-body]').textContent);
   ok(/TEST-8141/.test(unitTxt) && /com\.syu\.canbus/.test(unitTxt) && /persist\.sys\.canbus/.test(unitTxt), 'Вкладка «Магнитола» показывает прошивку и CAN-приложения');

@@ -1,7 +1,11 @@
 /* Постоянное хранилище настроек (localStorage) с безопасным фолбэком в память. */
 (function (HL) {
   'use strict';
-  var KEY = 'hl.settings.v2';
+  /* Рабочий режим (LIVE): APK на магнитоле. Никаких DEMO-данных — только реальные источники
+   * (GPS магнитолы, приложения Android). В браузере остаётся DEMO для показа и тестов.
+   * ?live=1 в адресе включает рабочий режим в браузере (для проверки вёрстки). */
+  HL.LIVE = !!window.AndroidBridge || /[?&]live=1\b/.test(location.search);
+  var KEY = HL.LIVE ? 'hl.settings.live.v1' : 'hl.settings.v2';
   var mem = {};
   var ls = null;
   try { ls = window.localStorage; ls.setItem('__t', '1'); ls.removeItem('__t'); } catch (e) { ls = null; }
@@ -16,11 +20,25 @@
     { id: 'clock', visible: false },
     { id: 'coolant', visible: false },
     { id: 'voltage', visible: false },
+    { id: 'conn', visible: false },
+    { id: 'favs', visible: false }
+  ];
+  // В рабочем режиме справа — избранные приложения, музыка и навигация.
+  // Регистратор, климат и показатели двигателя скрыты, пока к ним нет реального источника.
+  if (HL.LIVE) DEFAULT_LAYOUT = [
+    { id: 'favs', visible: true },
+    { id: 'music', visible: true },
+    { id: 'nav', visible: true },
+    { id: 'clock', visible: false },
+    { id: 'dvr', visible: false },
+    { id: 'climate', visible: false },
+    { id: 'coolant', visible: false },
+    { id: 'voltage', visible: false },
     { id: 'conn', visible: false }
   ];
 
   var DEFAULTS = {
-    demoMode: true,            // в этой версии всегда true
+    demoMode: !HL.LIVE,        // DEMO только в браузере
     hardwareMode: false,       // заблокировано до проверки совместимости
     layout: DEFAULT_LAYOUT,
     accent: 'ice',             // ice | amber | teal | red
@@ -29,11 +47,12 @@
     sound: true,               // звуки нажатий
     soundVolume: 60,           // 0..100
     soundTheme: 'soft',        // soft | digital | mech
-    speedSource: 'gps',        // gps (в APK — приёмник магнитолы) | demo
     steering: 'right',         // правый руль — JDM Harrier
     engine: '1MZ-FE',          // 1MZ-FE (3.0 V6) | 5S-FE (2.2 I4)
     carImage: null,            // dataURL пользовательского фото
-    musicPackage: '',          // пакет Android-приложения музыки (пусто = системный выбор)
+    musicPackage: '',          // пакет Android-приложения музыки (пусто = спросить при первом запуске)
+    favInit: false,            // избранное по умолчанию уже заполнено
+    favApps: [],               // избранные приложения на главном экране: ['pkg/Activity', ...]
     navPackage: '',            // пакет навигации
     dvrSource: 'demo-front'
   };
@@ -46,7 +65,7 @@
     var out = {};
     Object.keys(DEFAULTS).forEach(function (k) { out[k] = (k in data) ? data[k] : clone(DEFAULTS[k]); });
     out.layout = normalizeLayout(out.layout);
-    out.demoMode = true;       // защита: аппаратный режим нельзя включить через localStorage
+    out.demoMode = !HL.LIVE;   // режим определяется платформой, не настройками
     out.hardwareMode = false;
     return out;
   }

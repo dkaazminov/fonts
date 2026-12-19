@@ -14,8 +14,11 @@
     clock:   { name: 'Часы' },
     coolant: { name: 'Температура двигателя' },
     voltage: { name: 'Напряжение АКБ' },
-    conn:    { name: 'Подключения' }
+    conn:    { name: 'Подключения' },
+    favs:    { name: 'Избранные приложения', cls: 'wide tall' }
   };
+  // Виджеты без реального источника данных в рабочем режиме (APK) не предлагаются
+  var LIVE_HIDDEN = ['dvr', 'climate', 'coolant', 'voltage', 'conn'];
 
   function valueTile(key, icon, title, sub) {
     var meta = HL.VehicleService.META[key];
@@ -38,8 +41,15 @@
   function appTile(id, icon, cls, title, sub, launch) {
     var el = U.html('<div class="w w-app" data-w="' + id + '" data-launch="' + launch + '">' +
       '<span class="app-ico ' + cls + '">' + U.icon(icon) + '</span>' +
-      '<span class="app-name">' + title + '<small>' + sub + '</small></span></div>');
-    return { el: el, update: function () {} };
+      '<span class="app-name">' + title + '<small data-sub>' + sub + '</small></span></div>');
+    var key = launch === 'music' ? 'musicPackage' : 'navPackage';
+    function render() {
+      if (!HL.apps.available()) return;
+      var a = HL.apps.find(HL.store.get(key));
+      U.setText(U.$('[data-sub]', el), a ? a.label : 'Выбрать приложение');
+    }
+    var off = HL.store.on('change:' + key, render); render();
+    return { el: el, update: function () {}, destroy: off };
   }
 
   var factories = {
@@ -93,6 +103,29 @@
       return valueTile('voltage', 'battery', 'Аккумулятор', function (v) {
         return v === null ? 'Нет данных' : v < 12 ? 'Низкое' : v > 14.9 ? 'Перезаряд' : v > 13.2 ? 'Зарядка' : 'Двигатель заглушен';
       });
+    },
+    favs: function () {
+      var el = U.html('<div class="w w-favs" data-w="favs"><div class="favs" data-favs></div></div>');
+      function render() {
+        var box = U.$('[data-favs]', el);
+        if (!HL.apps.available()) {
+          box.innerHTML = '<p class="favs-note">Избранные приложения магнитолы — в APK</p>'; return;
+        }
+        var list = HL.apps.favs();
+        box.innerHTML = list.map(function (a) {
+          return '<button class="app" data-fav="' + U.esc(a.id) + '">' + HL.apps.iconHtml(a) + '<span class="app-l">' + U.esc(a.label) + '</span></button>';
+        }).join('') + (list.length < 6 ? '<button class="app" data-allapps><span class="app-ico ico-more">' + U.icon('apps') + '</span><span class="app-l">Все приложения</span></button>' : '');
+      }
+      el.addEventListener('click', function (e) {
+        if (dash.editing) return;
+        var f = e.target.closest('[data-fav]');
+        if (f) HL.apps.launch(HL.apps.find(f.getAttribute('data-fav')));
+        else if (e.target.closest('[data-allapps]')) HL.modules.launcher.open();
+      });
+      el.addEventListener('error', function (e) { if (e.target.tagName === 'IMG') e.target.parentNode.classList.add('broken'); }, true);
+      var offs = [HL.store.on('change:favApps', render), HL.apps.on('change', render)];
+      render();
+      return { el: el, update: function () {}, destroy: function () { offs.forEach(function (o) { o(); }); } };
     },
     conn: function () {
       var el = U.html('<div class="w w-conn" data-w="conn"><div class="w-head">' + U.icon('link') + '<span>Подключения</span></div>' +
@@ -168,7 +201,7 @@
       this.instances = [];
       this.side.innerHTML = '';
       HL.store.get('layout').forEach(function (cfg) {
-        if (!cfg.visible || !factories[cfg.id]) return;
+        if (!cfg.visible || !factories[cfg.id] || (HL.LIVE && LIVE_HIDDEN.indexOf(cfg.id) >= 0)) return;
         var inst = factories[cfg.id]();
         inst.id = cfg.id;
         (WIDGETS[cfg.id].cls || '').split(' ').forEach(function (c) { if (c) inst.el.classList.add(c); });
@@ -204,6 +237,7 @@
       U.setText(U.$('[data-h=src]', el), src);
       var out = svc.get('outside');
       U.setText(U.$('[data-h=out]', el), out === null ? '--' : String(Math.round(out)));
+      U.$('.hero-out', el).classList.toggle('none', out === null);
       this.renderAlerts(svc);
       this.instances.forEach(function (w) { w.update(svc); });
     },
@@ -243,7 +277,7 @@
     },
     renderEditBar: function () {
       var old = U.$('.edit-bar', this.el); if (old) old.parentNode.removeChild(old);
-      var hidden = HL.store.get('layout').filter(function (w) { return !w.visible; });
+      var hidden = HL.store.get('layout').filter(function (w) { return !w.visible && !(HL.LIVE && LIVE_HIDDEN.indexOf(w.id) >= 0); });
       this.el.appendChild(U.html('<div class="edit-bar"><span class="hint">Нажмите на два виджета, чтобы поменять их местами</span><div class="edit-tray">' +
         hidden.map(function (w) { return '<button class="btn sm" data-add="' + w.id + '">' + U.icon('plus') + WIDGETS[w.id].name + '</button>'; }).join('') +
         '</div><button class="btn sm" data-e="reset">Сбросить</button><button class="btn sm primary" data-e="done">Готово</button></div>'));

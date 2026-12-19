@@ -11,11 +11,18 @@
     },
     /** Запуск внешнего приложения: kind = 'music' | 'navigation'. */
     launch: function (kind) {
-      var pkg = kind === 'music' ? HL.store.get('musicPackage') : HL.store.get('navPackage');
+      var key = kind === 'music' ? 'musicPackage' : 'navPackage';
+      var pkg = HL.store.get(key);
+      var apps = HL.apps;
+      // приложение ещё не выбрано (или удалено) — предлагаем выбрать из установленных и сразу открываем
+      if (apps && apps.available() && !(pkg && apps.find(pkg))) {
+        HL.modules.launcher.openPicker(kind, function (a) { apps.launch(a); });
+        return false;
+      }
       if (bridge && bridge.launchApp) {
         var ok = false;
         try { ok = bridge.launchApp(kind, pkg || ''); } catch (e) { ok = false; }
-        if (!ok) HL.ui.toast('Не найдено приложение: ' + (kind === 'music' ? 'музыка' : 'навигация') + '. Укажите пакет в настройках.', 'warn');
+        if (!ok) HL.ui.toast('Не найдено приложение: ' + (kind === 'music' ? 'музыка' : 'навигация') + '. Выберите его в настройках.', 'warn');
         return ok;
       }
       HL.ui.toast((kind === 'music' ? 'Музыка' : 'Навигация') + ': запуск приложений доступен в APK-версии', 'info');

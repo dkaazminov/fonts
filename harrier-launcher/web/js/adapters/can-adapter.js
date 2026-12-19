@@ -24,8 +24,8 @@
   UnverifiedCANAdapter.prototype.constructor = UnverifiedCANAdapter;
   UnverifiedCANAdapter.prototype.getCompatibility = function () {
     return { status: 'unverified',
-      note: 'Совместимость не подтверждена. У Harrier 1999 штатная CAN-шина, вероятнее всего, отсутствует; ' +
-            'модуль отключён. Возможные альтернативы — OBD (K-line), AVC-LAN, аналоговые датчики.' };
+      note: 'CAN-декодер магнитолы читает климат автомобиля, но данные пока получает только штатная прошивка. ' +
+            'Как передать их в лаунчер, определяется по отчёту «Магнитола». Управление с экрана не поддерживается декодером.' };
   };
   UnverifiedCANAdapter.prototype.connect = function () {
     return Promise.reject(new Error('CAN отключён: совместимость с автомобилем не подтверждена'));

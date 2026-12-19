@@ -2,7 +2,7 @@
 (function (HL) {
   'use strict';
   var U = HL.util;
-  HL.VERSION = '0.3.0';
+  HL.VERSION = '0.4.0';
   var SCREENS = ['dashboard', 'climate', 'dvr', 'monitor', 'diagnostics', 'settings'];
   var TITLES = { dashboard: '', climate: 'КЛИМАТ', dvr: 'ВИДЕОРЕГИСТРАТОР', monitor: 'ДАТЧИКИ', diagnostics: 'ДИАГНОСТИКА', settings: 'НАСТРОЙКИ' };
 
@@ -11,8 +11,11 @@
 
     boot: function () {
       // ---- адаптеры (в этой версии активны только DEMO-реализации) ----
-      var demoObd = new HL.DemoOBDAdapter();
-      this.obdAdapters = [demoObd, new HL.ELM327Adapter(null), new HL.ToyotaTDIAdapter()];
+      var live = HL.LIVE;   // APK на магнитоле: никаких DEMO-данных
+      document.body.classList.toggle('live', live);
+      if (HL.apps.available()) HL.apps.load();
+      var demoObd = new HL.DemoOBDAdapter(), elm = new HL.ELM327Adapter(null);
+      this.obdAdapters = live ? [elm, new HL.ToyotaTDIAdapter()] : [demoObd, elm, new HL.ToyotaTDIAdapter()];
       this.can = new HL.UnverifiedCANAdapter();
       this.climate = new HL.DemoClimateAdapter();
       this.cameras = new HL.CameraHub();
@@ -22,12 +25,14 @@
 
       this.gps = HL.gps = new HL.Gps();
       this.vehicle = new HL.VehicleService();
-      this.vehicle.setObdAdapter(demoObd);
+      this.vehicle.setObdAdapter(live ? elm : demoObd);
 
-      // ---- циклы симуляции ----
+      // ---- циклы симуляции (только DEMO) ----
       var sim = HL.demoSim, climate = this.climate, last = Date.now();
-      setInterval(function () { var now = Date.now(); sim.update(Math.min(0.5, (now - last) / 1000)); last = now; }, 100);
-      setInterval(function () { climate.tick(1); }, 1000);
+      if (!live) {
+        setInterval(function () { var now = Date.now(); sim.update(Math.min(0.5, (now - last) / 1000)); last = now; }, 100);
+        setInterval(function () { climate.tick(1); }, 1000);
+      }
 
       // ---- модули (порядок важен: dvr до dashboard) ----
       var M = HL.modules;
@@ -47,15 +52,16 @@
       HL.store.on('change', function (e) { if (['accent', 'brightness', 'reduceMotion'].indexOf(e.key) >= 0) app.applyTheme(); });
 
       this.vehicle.start();
-      HL.diagLog.add('info', 'Система', 'Harrier Launcher ' + HL.VERSION + ' запущен в DEMO MODE');
-      this.vehicle.connect().catch(function () {});
+      HL.diagLog.add('info', 'Система', 'Harrier Launcher ' + HL.VERSION + (live ? ' запущен' : ' запущен в DEMO MODE'));
+      if (!live) this.vehicle.connect().catch(function () {});
+      // реальная скорость GPS — общий источник для всех экранов
+      if (live) this.gps.on('update', function (g) { app.vehicle._set('speed', g.status === 'fix' ? g.speed : null, 'GPS'); });
       sim.on('obd', function (plugged) {
         var o = app.vehicle.obd;
         if (plugged && o.status !== 'connected' && o.status !== 'connecting') app.vehicle.connect().catch(function () {});
       });
 
       this.gps.start();
-      HL.store.on('change:speedSource', function () { app.gps.start(); });
 
       this.tickClock(); setInterval(this.tickClock, 1000);
       this.go(this.screenFromHash() || 'dashboard', true);
@@ -133,6 +139,7 @@
       U.setText(U.$('[data-bind="clock.date"]'), U.fmtDate(d));
       var out = app.vehicle && app.vehicle.get('outside');
       U.setText(U.$('[data-bind="v.outside"]'), out === null || out === undefined ? '--' : String(Math.round(out)));
+      U.toggleClass(U.$('.tb-out'), 'none', out === null || out === undefined);
     },
 
     applyTheme: function () {
