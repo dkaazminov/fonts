@@ -24,7 +24,7 @@ function build() {
   const gradle = fs.readFileSync(path.join(root, 'android/app/build.gradle'), 'utf8');
   const versionCode = +(/versionCode\s+(\d+)/.exec(gradle) || [])[1];
   const versionName = (/versionName\s+'([^']+)'/.exec(gradle) || [])[1];
-  return { id, apk: { versionCode, versionName, file: 'dist/HarrierLauncher-' + versionName + '.apk' }, files };
+  return { id, apk: { versionCode, versionName, file: 'dist/HarrierLauncher.apk' }, files };
 }
 
 module.exports = { build };

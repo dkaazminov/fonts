@@ -136,7 +136,7 @@ tests/smoke.cjs              Playwright-тесты
 
 ## APK для магнитолы
 
-Готовый файл: **`dist/HarrierLauncher-0.5.0.apk`** (≈1,5 МБ, Android 7+).
+Готовый файл: **`dist/HarrierLauncher.apk`** (всегда последняя версия) (≈1,5 МБ, Android 7+).
 
 ### Обновления по воздуху
 
@@ -192,7 +192,7 @@ CAN-приложения и системные свойства (без сери
 cd android
 echo "sdk.dir=/путь/к/android-sdk" > local.properties
 ./gradlew assembleRelease          # задача copyWeb сама копирует ../web в assets
-cp app/build/outputs/apk/release/app-release.apk ../dist/HarrierLauncher-<версия>.apk
+cp app/build/outputs/apk/release/app-release.apk ../dist/HarrierLauncher.apk && npm run update-manifest
 ```
 
 * APK подписан ключом `android/harrier-sideload.jks` (пароль `harrier-sideload`). Ключ **не секретный**

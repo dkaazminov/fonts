@@ -3,7 +3,7 @@
  "apk": {
   "versionCode": 5,
   "versionName": "0.5.0",
-  "file": "dist/HarrierLauncher-0.5.0.apk"
+  "file": "dist/HarrierLauncher.apk"
  },
  "files": {
   "assets/img/CREDITS.md": "e6f4ee50947bad198c4090842839222db24d79055cec655431f1f463fbe3a15f",
