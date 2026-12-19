@@ -311,12 +311,15 @@ async function nav(page, s) {
         { pkg: 'ru.yandex.music', cls: 'ru.yandex.music.main.MainScreenActivity', label: 'Яндекс Музыка' },
         { pkg: 'com.google.android.youtube', cls: 'com.google.android.youtube.app.honeycomb.Shell', label: 'YouTube' },
         { pkg: 'com.android.settings', cls: 'com.android.settings.Settings', label: 'Настройки Android' },
-        { pkg: 'com.example.dvr', cls: 'com.example.dvr.Main', label: 'Регистратор' }]); },
+        { pkg: 'com.example.dvr', cls: 'com.example.dvr.Main', label: 'Регистратор' }].concat(window.__extraApps || [])); },
       keepScreenOn() {},
       getUpdateStatus() { return JSON.stringify({ status: 'idle', webId: 'abc123', ota: false, lastCheck: 0, apkAvailable: 0 }); },
       checkUpdates() { window.__checks = (window.__checks || 0) + 1; }, installUpdate() { window.__install = true; },
       shareText(subj, text) { window.__shared = text; return true; },
       climateAccess() { return window.__climAccess || 'off'; }, getClimate() { return window.__climJson || ''; },
+      installApk(url, name) { (window.__inst = window.__inst || []).push(url); return true; },
+      installStatus() { return JSON.stringify({ state: 'idle', pct: 0, allowed: window.__instAllowed !== false }); },
+      openInstallPermission() { window.__instPerm = (window.__instPerm || 0) + 1; },
       openClimateAccess() { window.__openedAcc = (window.__openedAcc || 0) + 1; return true; },
       getVolume() { return JSON.stringify({ cur: window.__vol === undefined ? 12 : window.__vol, max: 30 }); }, setVolume(v) { window.__vol = v; },
       getNet() { return window.__net || 'wifi'; }, isNight() { return !!window.__night; },
@@ -503,6 +506,28 @@ async function nav(page, s) {
   await gp.evaluate(() => { window.__launched = []; HL.store.set('phonePackage', ''); }); await gp.click('#sysbar [data-launch=phone]'); await wait(gp, 300);
   ok(await gp.evaluate(() => HL.modules.launcher.pick === 'phone'), 'Телефон не выбран — открывается выбор приложения');
   await gp.evaluate(() => HL.modules.launcher.close());
+  ok(await gp.evaluate(() => !!document.querySelector('#sysbar [data-launch=carplay]')), 'В нижней панели есть кнопка CarPlay');
+  await gp.evaluate(() => { window.__launched = []; HL.store.set('carplayPackage', ''); }); await gp.click('#sysbar [data-launch=carplay]'); await wait(gp, 300);
+  ok(await gp.evaluate(() => !!document.querySelector('#modal.open') && /AutoKit/.test(document.querySelector('#modal').textContent) && window.__launched.length === 0), 'CarPlay не установлен — предлагает установить AutoKit');
+  await gp.click('#modal [data-r="1"]'); await wait(gp, 200);
+  ok(await gp.evaluate(() => !!window.__inst && /autokit\.apk$/.test(window.__inst[0])), 'Кнопка «Установить AutoKit» запускает загрузку');
+  await gp.evaluate(() => HL.app.onInstall({ state: 'downloading', name: 'AutoKit', pct: 40, allowed: true })); await wait(gp, 50);
+  await gp.evaluate(() => HL.app.onInstall({ state: 'installer', name: 'AutoKit', pct: 100, allowed: true }));
+  await gp.evaluate(() => HL.app.go('settings')); await wait(gp, 200);
+  ok(await gp.evaluate(() => !!document.querySelector('input[name=apkUrl]') && /Установка приложений/.test(document.querySelector('.set').textContent)), 'Настройки: раздел «Установка приложений»');
+  await gp.fill('input[name=apkUrl]', 'ftp://bad'); await gp.click('[data-do=instUrl]'); await wait(gp, 100);
+  ok(await gp.evaluate(() => window.__inst.length === 1), 'Ссылка не https — не качаем');
+  await gp.fill('input[name=apkUrl]', 'https://github.com/x/y/releases/download/v1/app.apk'); await gp.click('[data-do=instUrl]'); await wait(gp, 100);
+  ok(await gp.evaluate(() => window.__inst[1] === 'https://github.com/x/y/releases/download/v1/app.apk'), 'APK по ссылке с GitHub — загрузка');
+  await gp.evaluate(() => { HL.installer.state = { state: 'idle' }; window.__instAllowed = false; HL.installer.installAutoKit(); }); await wait(gp, 100);
+  await gp.click('#modal [data-r="1"]'); await wait(gp, 100);
+  ok(await gp.evaluate(() => window.__instPerm === 1 && window.__inst.length === 2), 'Нет разрешения — открываем настройку Android, не качаем');
+  await gp.evaluate(() => { window.__instAllowed = true; HL.app.go('dashboard'); }); await wait(gp, 100);
+  await gp.evaluate(() => { window.__extraApps = [{ pkg: 'com.zjinnova.zlink', cls: 'com.zjinnova.zlink.Main', label: 'ZLink' }]; HL.apps.load(); });
+  await gp.click('#sysbar [data-launch=carplay]'); await wait(gp, 300);
+  ok(await gp.evaluate(() => window.__launched[0] === 'com.zjinnova.zlink/com.zjinnova.zlink.Main' && HL.store.get('carplayPackage') === 'com.zjinnova.zlink'), 'CarPlay: ZLink найден и запускается сразу');
+  const bar = await gp.evaluate(() => { const r = document.querySelector('#sysbar').getBoundingClientRect(); return [...document.querySelectorAll('#sysbar .sb-live > *')].every(b => { const q = b.getBoundingClientRect(); return q.right <= r.right + 1 && q.left >= r.left - 1; }); });
+  ok(bar, 'Все кнопки нижней панели помещаются на экране');
   await gctx.close();
   // в браузере без моста GPS недоступен — остаётся DEMO
   ok(await page.evaluate(() => HL.gps.status === 'unavailable' && !HL.gps.active()), 'В браузере скорость — DEMO');

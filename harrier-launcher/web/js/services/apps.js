@@ -19,6 +19,9 @@
     music: { key: 'musicPackage', name: 'Музыка', gen: 'музыки', icon: 'music', hint: MUSIC_HINT, strict: true },
     phone: { key: 'phonePackage', name: 'Телефон', gen: 'телефона', icon: 'phone', hint: /bt|bluetooth|phone|dial|call|contact|телефон/i },
     radio: { key: 'radioPackage', name: 'Радио', gen: 'радио', icon: 'radio', hint: /radio|\bfm\b|tuner|радио/i },
+    // CarPlay / Android Auto: приложение прошивки или адаптера (ZLink, Carlink/AutoKit, TLink, EasyConnection…)
+    carplay: { key: 'carplayPackage', name: 'CarPlay', gen: 'CarPlay', icon: 'carplay', auto: true,
+      hint: /zlink|zjinnova|carlink|autokit|phonemirror|manstep|carplay|tlink|speedplay|easyconn|carbit|ecolink|smartlink|androidauto|projection|carplay|mirror/i },
     video: { key: 'videoPackage', name: 'Видео', gen: 'видео', icon: 'video', hint: /video|movie|vlc|mxtech|kinopoisk|ivi|okko|youtube|видео/i }
   };
 
@@ -103,4 +106,11 @@
 
   HL.apps = new Apps();
   HL.apps.KINDS = KINDS;
+  /** Подходящее приложение для кнопки, найденное само (для CarPlay — без лишних вопросов). */
+  Apps.prototype.autoPick = function (kind) {
+    var k = KINDS[kind];
+    if (!k || !k.hint) return null;
+    var l = this.all().filter(function (a) { return k.hint.test(a.pkg + ' ' + a.label); });
+    return l[0] || null;
+  };
 })(window.HL = window.HL || {});

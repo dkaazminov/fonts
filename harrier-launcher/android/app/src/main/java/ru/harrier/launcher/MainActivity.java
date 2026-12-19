@@ -49,6 +49,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private GpsSpeed gps;
     private InstalledApps apps;
+    private ApkInstaller installer;
     private BroadcastReceiver pkgReceiver;
     private WebUpdater updater;
     private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -77,6 +78,8 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         apps = new InstalledApps(this);
+        installer = new ApkInstaller(this, json -> { if (web != null) web.post(() -> web.evaluateJavascript(
+                "window.HL&&HL.app&&HL.app.onInstall&&HL.app.onInstall(" + json + ")", null)); });
         updater = new WebUpdater(this, json -> {
             if (web != null) web.post(() -> web.evaluateJavascript(
                     "window.HL&&HL.app&&HL.app.onUpdateStatus&&HL.app.onUpdateStatus(" + json + ")", null));
@@ -182,6 +185,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
+        // экономия ОЗУ/процессора: пока лаунчер скрыт, WebView стоит на паузе
+        if (web != null) { web.onResume(); web.resumeTimers(); }
         if (gps != null) gps.resume();
         scheduleChecks();
     }
@@ -206,6 +211,7 @@ public class MainActivity extends Activity {
     protected void onStop() {
         handler.removeCallbacks(checkTask);
         if (gps != null) gps.pause();
+        if (web != null) { web.onPause(); web.pauseTimers(); }
         super.onStop();
     }
 
@@ -367,6 +373,16 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public boolean isNight() { return CarState.night(MainActivity.this); }
+
+        /** Установка приложений по ссылке (AutoKit для CarPlay, релизы с GitHub). */
+        @JavascriptInterface
+        public boolean installApk(String url, String name) { return installer.install(url, name); }
+
+        @JavascriptInterface
+        public String installStatus() { return installer.status(); }
+
+        @JavascriptInterface
+        public void openInstallPermission() { runOnUiThread(installer::openPermission); }
 
         @JavascriptInterface
         public void keepScreenOn(final boolean on) {

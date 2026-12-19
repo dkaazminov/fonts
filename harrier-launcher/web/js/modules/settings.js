@@ -54,6 +54,11 @@
       HL.app.gps.on('status', function () { if (HL.app.current === 'settings') self.render(); });
       HL.bus.on('update-status', function () { if (HL.app.current === 'settings') self.render(); });
       HL.bus.on('night', function () { if (HL.app.current === 'settings') self.render(); });
+      // ход загрузки — только текст и кнопки, без перерисовки (не стирать введённую ссылку)
+      HL.bus.on('install-status', function (st) {
+        U.setText(U.$('[data-inst]', el), HL.installer.text(st));
+        U.$$('[data-do=instAutokit],[data-do=instUrl]', el).forEach(function (b) { b.disabled = st.state === 'downloading'; });
+      });
     },
     show: function () { this.render(); },
     render: function () {
@@ -62,6 +67,18 @@
         var a = HL.apps.available() ? HL.apps.find(s[key]) : null;
         return '<div class="srow"><span class="sl">' + title + '<small>' + (a ? U.esc(a.label) : 'Не выбрано — спросим при первом нажатии') + '</small></span>' +
           '<button class="btn sm" data-do="pick" data-kind="' + kind + '">Выбрать</button></div>';
+      }
+      function instCard() {
+        var st = HL.installer.status(), busy = HL.installer.busy();
+        return '<div class="card"><div class="panel-h">Установка приложений</div>' +
+          '<div class="srow"><span class="sl">AutoKit — CarPlay<small>Нужен USB-адаптер Carlinkit · официальный адрес Carlinkit</small></span>' +
+            '<button class="btn sm primary" data-do="instAutokit"' + (busy ? ' disabled' : '') + '>Установить</button></div>' +
+          '<div class="srow"><span class="sl">APK по ссылке<small>Прямая https-ссылка на .apk, например релиз с GitHub</small></span>' +
+            '<input type="text" name="apkUrl" placeholder="https://github.com/…/app.apk" style="width:16rem">' +
+            '<button class="btn sm" data-do="instUrl"' + (busy ? ' disabled' : '') + '>Установить</button></div>' +
+          '<div class="srow"><span class="sl">Состояние<small data-inst>' + U.esc(HL.installer.text(st)) + '</small></span>' +
+            (st.allowed === false ? '<button class="btn sm" data-do="instPerm">Разрешить</button>' : '') + '</div>' +
+        '</div>';
       }
       function updCard() {
         var u = HL.app.update;
@@ -116,13 +133,14 @@
         '</div>' +
         (HL.apps.available() ?
         '<div class="card"><div class="panel-h">Приложения</div>' + appRow('music', 'musicPackage', 'Музыка') + appRow('navigation', 'navPackage', 'Навигация') +
-          appRow('phone', 'phonePackage', 'Телефон') + appRow('radio', 'radioPackage', 'Радио') + appRow('video', 'videoPackage', 'Видео') +
+          appRow('carplay', 'carplayPackage', 'CarPlay') + appRow('phone', 'phonePackage', 'Телефон') + appRow('radio', 'radioPackage', 'Радио') + appRow('video', 'videoPackage', 'Видео') +
           '<div class="srow"><span class="sl">Избранное на главном экране<small>Удерживайте приложение в меню, чтобы закрепить или открепить</small></span></div>' +
         '</div>' :
         '<div class="card"><div class="panel-h">Приложения (APK)</div>' +
           '<div class="srow"><span class="sl">Музыка<small>Имя пакета; пусто — системный выбор</small></span><input type="text" name="musicPackage" placeholder="com.example.player" value="' + U.esc(s.musicPackage) + '"></div>' +
           '<div class="srow"><span class="sl">Навигация<small>Имя пакета; пусто — системный выбор</small></span><input type="text" name="navPackage" placeholder="ru.yandex.yandexnavi" value="' + U.esc(s.navPackage) + '"></div>' +
         '</div>') +
+        (live && HL.installer.available() ? instCard() : '') +
         updCard() +
         '<div class="card"><div class="panel-h">' + (live ? 'Данные' : 'Тестирование и данные') + '</div>' +
           (live ? '' : '<div class="srow"><span class="sl">Проверка адаптивности<small>800×480 · 1024×600 · 1280×720 · 1920×720</small></span><button class="btn sm" data-do="preview">Открыть</button></div>') +
@@ -138,6 +156,13 @@
       if (a === 'climAccess') HL.app.climate.openAccess();
       if (a === 'installUpd' && window.AndroidBridge.installUpdate) { window.AndroidBridge.installUpdate(); HL.ui.toast('Загрузка новой версии…', 'info'); }
       if (a === 'pick') HL.modules.launcher.openPicker(b.getAttribute('data-kind'), function () { self.render(); });
+      if (a === 'instAutokit') HL.installer.installAutoKit();
+      if (a === 'instUrl') {
+        var inp = this.el.querySelector('input[name=apkUrl]'), url = inp ? inp.value.trim() : '';
+        if (!/^https:\/\/\S+$/i.test(url)) HL.ui.toast('Вставьте прямую ссылку, начинающуюся с https://', 'warn');
+        else HL.installer.install(url, decodeURIComponent(url.split('?')[0].split('/').pop() || 'приложение'));
+      }
+      if (a === 'instPerm') window.AndroidBridge.openInstallPermission();
       if (a === 'demo') HL.modules.demoPanel.open();
       if (a === 'editLayout') { HL.app.go('dashboard'); setTimeout(function () { HL.modules.dashboard.setEditing(true); }, 50); }
       if (a === 'resetLayout') { HL.store.set('layout', HL.store.defaults('layout')); HL.ui.toast('Расположение сброшено', 'ok'); }

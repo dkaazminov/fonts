@@ -209,6 +209,8 @@
       setTimeout(function () { location.reload(); }, 1500);
     },
     /** Android-служба ClimateReader: новые значения со штатной панели климата. */
+    /** ApkInstaller: ход загрузки и установки приложения по ссылке. */
+    onInstall: function (st) { HL.installer.onStatus(st); },
     onClimate: function (d) { if (app.climate && app.climate.feed) app.climate.feed(d); },
     checkUpdates: function () {
       if (!window.AndroidBridge || !window.AndroidBridge.checkUpdates) return;

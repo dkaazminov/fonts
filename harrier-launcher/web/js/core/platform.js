@@ -16,6 +16,14 @@
       var pkg = HL.store.get(key);
       var apps = HL.apps;
       // приложение ещё не выбрано (или удалено) — предлагаем выбрать из установленных и сразу открываем
+      // CarPlay: если приложение одно и очевидное — запоминаем и открываем сразу
+      if (K.auto && apps && apps.available() && !(pkg && apps.find(pkg))) {
+        var found = apps.autoPick(kind);
+        if (found) { HL.store.set(K.key, found.pkg); apps.launch(found); return true; }
+        // нет CarPlay-приложения — предлагаем установить AutoKit (выбрать вручную можно в Настройках)
+        HL.installer.offerCarPlay();
+        return true;
+      }
       if (apps && apps.available() && !(pkg && apps.find(pkg))) {
         HL.modules.launcher.openPicker(kind, function (a) { apps.launch(a); });
         return false;

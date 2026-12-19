@@ -15,7 +15,7 @@
     { id: 'settings', name: 'Настройки', icon: 'settings', cls: 'ico-set', go: 'settings' },
     { id: 'demo', name: 'DEMO-панель', icon: 'sliders', cls: 'ico-demo', demo: true, demoOnly: true }
   ];
-  var KIND = { music: 'музыки', navigation: 'навигации', phone: 'телефона', radio: 'радио', video: 'видео' };
+  var KIND = { music: 'музыки', navigation: 'навигации', phone: 'телефона', radio: 'радио', video: 'видео', carplay: 'CarPlay' };
 
   var L = {
     pick: null,

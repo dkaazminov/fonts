@@ -16,7 +16,7 @@
       var L = function (kind, label) { return '<button class="sb-btn sb-big" data-launch="' + kind + '" aria-label="' + label + '">' + U.icon(HL.apps.KINDS[kind].icon) + '</button>'; };
       if (HL.LIVE) {
         el.classList.add('sb-live');
-        el.innerHTML = L('navigation', 'Навигация') + L('phone', 'Телефон') + L('radio', 'Радио') +
+        el.innerHTML = L('navigation', 'Навигация') + L('carplay', 'CarPlay') + L('phone', 'Телефон') + L('radio', 'Радио') +
           '<button class="sb-clim" data-sb="climate" aria-label="Климат">' + U.icon('fan') +
             '<span class="sb-temp"><span class="num" data-sbv="temp">--</span></span></button>' +
           L('music', 'Музыка') + L('video', 'Видео') +
