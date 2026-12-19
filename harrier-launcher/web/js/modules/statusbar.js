@@ -12,16 +12,6 @@
       this.el = top;
       var left = U.$('.tb-left', top), right = U.$('.tb-right', top);
       left.insertBefore(U.html('<button class="tb-btn tb-home" data-sb2="home" aria-label="Домой">' + U.icon('home') + '</button>'), left.firstChild);
-      // по центру — крупные часы и дата, слева — приветствие (или название экрана)
-      var center = U.html('<div class="tb-center"></div>'), title = U.$('#tbTitle');
-      center.appendChild(U.$('.tb-time', left)); center.appendChild(U.$('.tb-date', left));
-      top.insertBefore(center, right);
-      var greet = U.html('<div class="tb-greet"><b data-greet></b><small data-greet-sub></small></div>');
-      left.appendChild(greet);
-      title.classList.add('hidden');
-      HL.bus.on('screen', function () { self.renderGreet(); });
-      setInterval(function () { self.renderGreet(); }, 60000);
-      this.renderGreet();
       var set = U.$('.tb-set', right);
       set.classList.add('tb-btn');
       right.insertBefore(U.html('<span class="tb-st" data-st="net" title="Интернет">' + U.icon('wifi') + '</span>'), set);
@@ -117,13 +107,6 @@
       var g = HL.app.gps, el = U.$('[data-st=gps]', this.el);
       el.classList.toggle('hidden', !g.available());
       el.classList.toggle('off', g.status !== 'fix');
-    },
-    renderGreet: function () {
-      var cur = HL.app.current, t = U.$('#tbTitle').textContent, h = new Date().getHours();
-      var g = h < 5 ? 'Доброй ночи' : h < 12 ? 'Доброе утро' : h < 18 ? 'Добрый день' : 'Добрый вечер';
-      var sub = HL.app.climate && HL.app.climate.getState().ok ? 'Harrier · климат ' + HL.ClimateAdapter.formatTemp(HL.app.climate.getState().temp) + '°' : 'Toyota Harrier';
-      U.setText(U.$('[data-greet]', this.el), cur === 'dashboard' || !t ? g : t.charAt(0) + t.slice(1).toLowerCase());
-      U.setText(U.$('[data-greet-sub]', this.el), cur === 'dashboard' || !t ? sub : 'Toyota Harrier');
     },
     renderNight: function (on) { U.toggleClass(U.$('[data-st=night]', this.el), 'hidden', !on); }
   };

@@ -617,15 +617,6 @@ body.live .app { font-size: .82rem; }
 .ico-clim svg { color: var(--accent); }
 .w-clim .clim-t { margin-left: auto; font-size: 1.5rem; font-weight: 200; flex: none; }
 body.live #scr-dashboard { padding: 0; }
-/* верхняя строка APK: часы по центру, приветствие слева */
-body.live #topbar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
-body.live .tb-logo { display: none; }
-.tb-center { display: flex; flex-direction: column; align-items: center; line-height: 1; }
-body.live .tb-center .tb-time { font-size: 1.85rem; font-weight: 300; letter-spacing: .02em; }
-body.live .tb-center .tb-date { font-size: .58rem; letter-spacing: .18em; text-transform: uppercase; margin-top: .2rem; }
-.tb-greet { display: flex; flex-direction: column; line-height: 1.15; margin-left: .2rem; min-width: 0; }
-.tb-greet b { font-weight: 500; font-size: 1rem; white-space: nowrap; }
-.tb-greet small { color: var(--text2); font-size: .66rem; white-space: nowrap; }
 /* студийная сцена-картинка (Harrier на подиуме со светящимся кольцом) */
 .st-scene { display: none; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
   background: #000 url("../assets/img/harrier-scene.webp") no-repeat 50% 52% / cover; }

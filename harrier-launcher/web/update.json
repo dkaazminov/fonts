@@ -1,5 +1,5 @@
 {
- "id": "5f19e69cccae",
+ "id": "ecf41a21c0c9",
  "apk": {
   "versionCode": 7,
   "versionName": "0.7.0",
@@ -9,7 +9,7 @@
   "assets/img/CREDITS.md": "16e75c76b87dcd97172edc1406fb9c3e21b8e2138a14cfacfee85daa3b819f53",
   "assets/img/harrier-1999.webp": "df05f57242421024b46368388d71c5e9dadc3c7a9d8231173b7baae1e9dbab1f",
   "assets/img/harrier-scene.webp": "05879cc1b3d59aebcefece28fab506ab1a61d4c0e0f944be713946829d9588a7",
-  "css/app.css": "eff70962b79614b3597ab95e45e3f7e0c267dd1267553086381c84794cc0b49d",
+  "css/app.css": "bbca9852a89bbba3666ae56211b8f68020ecb2fe51e86eeea26a0f22204cea44",
   "index.html": "55f303980aea24bf01f51f4033f34e269c2bde90c82660adb16b400bca0c949e",
   "js/adapters/camera-adapter.js": "62430e7bc412c84310062f83721f103405a43a89055fdb3bfb45928f1e98fe42",
   "js/adapters/can-adapter.js": "6ffc193350327615aa2eadcd421b5224b9fcdcb0c467de641072c969ab4ec885",
@@ -37,7 +37,7 @@
   "js/modules/launcher.js": "2564cddd6352b7e1ba6b77f6eaefe6dcc1ef7550912e91744f91ba2fcfed86b8",
   "js/modules/monitor.js": "f51b3c62b21eeb5d9d925fd80a124a92ea9b688294971a956eb3475b22124259",
   "js/modules/settings.js": "29910119ea80604e10b9e1cd12390982afb3392db3558c6ec98172f9350a2dcc",
-  "js/modules/statusbar.js": "fd1ee4347597d7be2259680cd204c3efdeb773beb6c8b7ea64e9ff2fa1bf8c52",
+  "js/modules/statusbar.js": "6c9f51238b88701455b57f73ac18cbd95285fc7c8102930ad6ae60ab0c92c34a",
   "js/modules/sysbar.js": "38fa0859e77c9556274f2173994217a71b9e9072fc1cbf9d83fdddcf4f31473d",
   "js/services/apps.js": "dba919b120e3a23af8687ccda5e8ecc40a1ae90a8a0ee0666aa2b455fefa0c51",
   "js/services/demo-sim.js": "7e091eb1d8d707b75dac5561312647e8a7ddadaa554452f5ab7028a5d48c2427",
