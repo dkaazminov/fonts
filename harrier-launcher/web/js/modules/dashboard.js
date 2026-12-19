@@ -172,7 +172,7 @@
       el.innerHTML = HL.LIVE ?
         // APK: сцена с подсветкой, машина с отражением на полу, скорость слева сверху
         '<div class="home show">' +
-          '<div class="stage"><div class="st-scene"></div><div class="st-glow"></div><div class="st-ring"></div><div class="st-floor"></div>' +
+          '<div class="stage"><div class="st-scene"></div><div class="st-scene st-lights"></div><div class="st-glow"></div><div class="st-ring"></div><div class="st-floor"></div>' +
             '<div class="hero-car" role="img" aria-label="Toyota Harrier 1999"></div>' +
             '<div class="st-refl hero-car-refl"></div><div class="st-fade"></div></div>' +
           '<div class="hero-speed"><span class="v" data-h="speed">0</span><span class="u">км/ч</span>' +
@@ -215,6 +215,8 @@
       HL.app.gps.on('update', function () { if (self.active) self.update(); });
       HL.store.on('change:layout', function () { self.build(); });
       HL.store.on('change:carImage', function () { self.updateCar(); });
+      // фары включены (ночной режим магнитолы по сигналу с CAN) — сцена с горящими фарами
+      if (HL.LIVE) { HL.bus.on('night', function (on) { self.setLights(on); }); this.setLights(HL.app.night); }
       HL.store.on('change:engine', function () { self.updateEngine(); });
       HL.store.on('reset', function () { self.build(); self.updateCar(); self.updateEngine(); });
     },
@@ -232,6 +234,17 @@
       if (refl) { refl.style.backgroundImage = car.style.backgroundImage; refl.classList.toggle('hidden', !!custom); }
       // своё фото (с фоном) мягко растворяем по краям; штатное изображение уже без фона
       car.classList.toggle('photo', !!custom || !HL.CAR_IMAGE_TRANSPARENT);
+    },
+    setLights: function (on) { var st = U.$('.stage', this.el); if (st) st.classList.toggle('lights-on', !!on); },
+    /** APK: км/ч появляется, когда машина едет, и плавно прячется через 2,5 с после остановки. */
+    setMoving: function (speed) {
+      var self = this, home = U.$('.home.show', this.el);
+      if (!home) return;
+      var moving = speed !== null && speed >= 3;
+      if (moving) { clearTimeout(this._stopT); this._stopT = null; home.classList.add('moving'); }
+      else if (home.classList.contains('moving') && !this._stopT) {
+        this._stopT = setTimeout(function () { self._stopT = null; home.classList.remove('moving'); }, 2500);
+      }
     },
     updateEngine: function () {
       var eng = HL.demoSim.engine();
@@ -277,6 +290,7 @@
       U.$('[data-h=rpmbox]', el).classList.toggle('gps', useGps);
       U.$('[data-h=src]', el).classList.toggle('live', useGps && g.status === 'fix');
       U.setText(U.$('[data-h=speed]', el), speed === null ? '--' : String(Math.round(speed)));
+      if (HL.LIVE) this.setMoving(speed);
       U.setText(U.$('[data-h=rpm]', el), rpm === null ? '-- об/мин' : U.fmtNum(Math.round(rpm / 10) * 10) + ' об/мин');
       U.$('[data-h=rpmbar]', el).style.width = (rpm === null ? 0 : U.clamp(rpm / eng.max, 0, 1) * 100).toFixed(1) + '%';
       U.$('[data-h=rpmbox]', el).classList.toggle('red', rpm !== null && rpm >= eng.red);

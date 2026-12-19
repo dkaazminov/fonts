@@ -641,3 +641,13 @@ body.live #scr-dashboard { padding: 0; }
 .sh-cards .favs .app { width: 3.6rem; height: 3.4rem; }
 .sh-cards .favs .app .app-ico { width: 2.4rem; height: 2.4rem; }
 .sh-cards .favs .app-l { display: none; }
+/* сцена с горящими фарами — поверх обычной, плавная смена */
+.st-scene.st-lights { background-image: url("../assets/img/harrier-scene-lights.webp"); opacity: 0; transition: opacity 1.2s var(--ease); }
+.stage.scene.lights-on .st-scene.st-lights { opacity: 1; }
+/* скорость: на стоянке пусто, в движении цифры выплывают */
+.show .hero-speed { opacity: 0; transform: translateY(-.8rem) scale(.94); transform-origin: left top;
+  transition: opacity .5s var(--ease), transform .6s var(--ease); pointer-events: none; }
+.show.moving .hero-speed { opacity: 1; transform: none; }
+.show .sh-line { transform: scaleX(0); transform-origin: left; transition: transform .8s var(--ease) .15s; }
+.show.moving .sh-line { transform: none; }
+.show .sh-model { display: none; }
