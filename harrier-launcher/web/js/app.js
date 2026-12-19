@@ -2,7 +2,7 @@
 (function (HL) {
   'use strict';
   var U = HL.util;
-  HL.VERSION = '0.9.2';
+  HL.VERSION = '0.9.3';
   var SCREENS = ['dashboard', 'climate', 'dvr', 'monitor', 'diagnostics', 'settings'];
   var TITLES = { dashboard: '', climate: 'КЛИМАТ', dvr: 'ВИДЕОРЕГИСТРАТОР', monitor: 'ДАТЧИКИ', diagnostics: 'ДИАГНОСТИКА', settings: 'НАСТРОЙКИ' };
 

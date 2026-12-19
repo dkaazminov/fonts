@@ -50,6 +50,7 @@ public class MainActivity extends Activity {
     private GpsSpeed gps;
     private InstalledApps apps;
     private ApkInstaller installer;
+    private SyuCan syu;
     private BroadcastReceiver pkgReceiver;
     private WebUpdater updater;
     private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -134,6 +135,10 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) { }
         ClimateReader.setListener(json -> web.post(() -> web.evaluateJavascript(
                 "window.HL&&HL.app&&HL.app.onClimate&&HL.app.onClimate(" + json + ")", null)));
+        // CAN напрямую из службы прошивки FYT/SYU (только чтение); если её нет — остаётся чтение штатного окна
+        syu = new SyuCan(this, json -> web.post(() -> web.evaluateJavascript(
+                "window.HL&&HL.app&&HL.app.onClimate&&HL.app.onClimate(" + json + ")", null)));
+        syu.start();
         web.addJavascriptInterface(new Bridge(), "AndroidBridge");
         setContentView(web);
         hideSystemUi();
@@ -227,6 +232,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         if (gps != null) gps.pause();
         ClimateReader.setListener(null);
+        if (syu != null) syu.stop();
         if (volReceiver != null) try { unregisterReceiver(volReceiver); } catch (Exception ignored) { }
         if (settingsObserver != null) try { getContentResolver().unregisterContentObserver(settingsObserver); } catch (Exception ignored) { }
         if (pkgReceiver != null) try { unregisterReceiver(pkgReceiver); } catch (Exception ignored) { }
@@ -340,7 +346,11 @@ public class MainActivity extends Activity {
 
         /** Климат с CAN-декодера: последнее прочитанное состояние (JSON) или пустая строка. */
         @JavascriptInterface
-        public String getClimate() { String s = ClimateReader.state(); return s == null ? "" : s; }
+        public String getClimate() {
+            String s = SyuCan.state();
+            if (s == null) s = ClimateReader.state();
+            return s == null ? "" : s;
+        }
 
         /** Примерное место (0,1°) для погоды на главном экране, или пустая строка. */
         @JavascriptInterface
@@ -348,11 +358,18 @@ public class MainActivity extends Activity {
 
         /** Диагностика климата: что видит служба (события и окна). */
         @JavascriptInterface
-        public String climateDiag() { return ClimateReader.diag(); }
+        public String climateDiag() {
+            try {
+                org.json.JSONObject o = new org.json.JSONObject(ClimateReader.diag());
+                o.put("syu", SyuCan.diag());
+                return o.toString();
+            } catch (Exception e) { return ClimateReader.diag(); }
+        }
 
         /** Включено ли чтение климата («Спец. возможности» → Harrier: климат с CAN). */
         @JavascriptInterface
         public String climateAccess() {
+            if (SyuCan.state() != null) return "on";
             boolean on = ClimateReader.enabled(MainActivity.this);
             return on ? (ClimateReader.running() ? "on" : "starting") : "off";
         }

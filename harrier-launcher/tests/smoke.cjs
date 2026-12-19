@@ -321,7 +321,7 @@ let window_meteo = '';
       installApk(url, name) { (window.__inst = window.__inst || []).push(url); return true; },
       installStatus() { return JSON.stringify({ state: 'idle', pct: 0, allowed: window.__instAllowed !== false }); },
       openInstallPermission() { window.__instPerm = (window.__instPerm || 0) + 1; },
-      climateDiag() { return JSON.stringify({ running: true, found: false, learned: '', events: ['00:48:01 WINDOW_STATE_CHANGED com.example.canbus / AirActivity'], windows: ['окно тип 3 «» com.example.canbus — элементов: 0'] }); },
+      climateDiag() { return JSON.stringify({ syu: { status: 'подключено · подписок: 134', codes: ['can.27 = [44]'] }, running: true, found: false, learned: '', events: ['00:48:01 WINDOW_STATE_CHANGED com.example.canbus / AirActivity'], windows: ['окно тип 3 «» com.example.canbus — элементов: 0'] }); },
       getRoughLocation() { return '55.8,37.6'; },
       openClimateAccess() { window.__openedAcc = (window.__openedAcc || 0) + 1; return true; },
       getVolume() { return JSON.stringify({ cur: window.__vol === undefined ? 12 : window.__vol, max: 30 }); }, setVolume(v) { window.__vol = v; },
@@ -439,6 +439,7 @@ let window_meteo = '';
   await gp.click('[data-c=setup] [data-do=diag]'); await wait(gp, 200);
   const dg = await gp.evaluate(() => ({ open: document.querySelector('[data-c=diag]').classList.contains('open'), t: document.querySelector('[data-c=diag] pre').textContent }));
   ok(dg.open && /canbus/.test(dg.t) && /ОКНА/.test(dg.t), 'Диагностика «Что видит служба» показывает события и окна', dg);
+  ok(/CAN НАПРЯМУЮ/.test(dg.t) && /can\.27 = \[44\]/.test(dg.t), 'Диагностика: сырые коды CAN из com.syu.ms', dg);
   await gp.click('[data-do=diagClose]'); await wait(gp, 100);
   await gp.evaluate(() => HL.app.onClimate({ ok: true, ts: Date.now(), tempL: 22.5, tempR: 23, auto: true, ac: false, dual: null, fan: null })); await wait(gp, 100);
   cs = await clim();

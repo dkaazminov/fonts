@@ -201,6 +201,7 @@
       function upd() {
         var d = {}; try { d = JSON.parse(b.climateDiag() || '{}'); } catch (e) { /* пусто */ }
         box.querySelector('pre').textContent =
+          (d.syu ? 'CAN НАПРЯМУЮ (com.syu.ms): ' + d.syu.status + '\n' + ((d.syu.codes || []).join('\n') || '— данных нет —') + '\n\n' : '') +
           'Служба: ' + (d.running ? 'работает' : 'НЕ запущена — выключите и включите её в «Спец. возможностях»') + ' · панель климата: ' + (d.found ? 'найдена (' + d.learned + ')' : 'не найдена') +
           '\n\nСОБЫТИЯ (новые сверху):\n' + ((d.events || []).join('\n') || '— нет —') +
           '\n\nОКНА НА ЭКРАНЕ:\n' + ((d.windows || []).join('\n') || '— нет —');
