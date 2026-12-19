@@ -432,7 +432,7 @@ async function nav(page, s) {
   ok(!cs.setupOpen && /22,5/.test(cs.L) && cs.zones === 1, 'Одна температура с CAN (Harrier — однозонный климат)', cs);
   ok(/\bon\b/.test(cs.auto) && !/\bon\b/.test(cs.ac) && /unknown/.test(cs.fan), 'AUTO горит, A/C выключен, неизвестное (вентилятор) не выдумывается', cs);
   ok(/22,5/.test(cs.sb) && !cs.sbHidden, 'Температура климата на нижней панели', cs);
-  ok(!/DEMO/.test(cs.text) && /только чтение/.test(cs.text), 'На экране климата нет DEMO, указано «только чтение»', cs.text);
+  ok(!/DEMO/.test(cs.text) && !/только чтение|ручками/.test(cs.text), 'На экране климата нет DEMO и служебных надписей', cs.text);
   await gp.evaluate(() => HL.app.onClimate({ ok: true, ts: Date.now(), tempL: 22.5, tempR: 22.5, power: true, auto: false, ac: true, dual: false,
     max: false, rear: true, recirc: true, mode: 'bilevel', fan: 4 })); await wait(gp, 100);
   const full = await gp.evaluate(() => {
@@ -444,6 +444,9 @@ async function nav(page, s) {
   });
   ok(full.rear && full.recirc && !full.max && !full.auto && full.mode === 'bilevel' && full.fan === 4 && full.beams > 0 && !full.dual,
     'Вся информация с панели: обогрев заднего, рециркуляция, режим обдува, вентилятор 4/7', full);
+  await gp.evaluate(() => HL.app.onClimate({ ok: true, ts: Date.now(), tempL: 22.5, power: true, recirc: false, mode: 'face', fan: 2 })); await wait(gp, 100);
+  ok(await gp.evaluate(() => document.querySelector('#scr-climate [data-k=recirc] use').getAttribute('href') === '#i-fresh' &&
+    /Улица/.test(document.querySelector('#scr-climate [data-k=recirc]').textContent)), 'Воздух с улицы — значок и подпись меняются');
   const ro = await gp.evaluate(() => HL.app.climate.stepTemp(1).then(() => 'sent', e => e.message));
   ok(/ручками/.test(ro), 'Команды климату не отправляются (только чтение)', ro);
   ok(await gp.evaluate(() => !document.querySelector('#scr-climate [data-w], #scr-climate .tri, #scr-climate [data-mode]')), 'На экране климата нет кнопок управления');

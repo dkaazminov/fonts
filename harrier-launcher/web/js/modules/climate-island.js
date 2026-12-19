@@ -10,6 +10,7 @@
         U.icon('fan') + '<span class="ci-t" data-z="L">--</span>' +
         '<span class="ci-mid"><span class="ci-chip" data-k="auto">AUTO</span><span class="ci-chip" data-k="ac">A/C</span>' +
         '<span class="ci-chip warm" data-k="maxDef">MAX</span>' +
+        '<span class="ci-mode" data-k="recirc"></span>' +
         '<span class="ci-mode" data-k="mode"></span>' +
         '<span class="ci-fan" data-k="fan"><span class="ci-bars"></span><b></b></span></span>' +
         '</div>');
@@ -44,6 +45,10 @@
       var md = U.$('[data-k=mode]', el);
       md.innerHTML = s.mode ? U.icon(({ face: 'face', bilevel: 'bilevel', feet: 'feet', feetdef: 'feetdef', def: 'defrost' })[s.mode]) : '';
       md.classList.toggle('hidden', !s.mode);
+      var rc = U.$('[data-k=recirc]', el);   // воздух: из салона (рециркуляция) или с улицы
+      rc.innerHTML = s.recirc === null || s.recirc === undefined ? '' : '<svg class="ico"><use href="#i-' + (s.recirc ? 'recirc' : 'fresh') + '"/></svg>';
+      rc.title = s.recirc ? 'Рециркуляция' : 'Воздух с улицы';
+      rc.classList.toggle('hidden', s.recirc === null || s.recirc === undefined);
       el.classList.toggle('off', s.power === false);
       el.classList.add('open');
       clearTimeout(this._t);

@@ -1,5 +1,5 @@
 {
- "id": "ce086c360d3d",
+ "id": "4218214479d8",
  "apk": {
   "versionCode": 8,
   "versionName": "0.8.0",
@@ -10,8 +10,8 @@
   "assets/img/harrier-1999.webp": "df05f57242421024b46368388d71c5e9dadc3c7a9d8231173b7baae1e9dbab1f",
   "assets/img/harrier-scene-lights.webp": "c3607b29fd1232de460078eecac9473e066025b3864bf035848b06e21d683df2",
   "assets/img/harrier-scene.webp": "c178dc8491e7541a5943f224bb320164fa9c476b902b3a4da616accaab423820",
-  "css/app.css": "5d396899a3f44b6dbae5f2d9021ee105ad2584f2ebadd58f22624886df3910a4",
-  "index.html": "55f303980aea24bf01f51f4033f34e269c2bde90c82660adb16b400bca0c949e",
+  "css/app.css": "133aab657608cf56326bc7b9e645d0a27a77f49a0ebe03aae9b06f50226d940e",
+  "index.html": "4a0c65a8faaa428ac4ea1c17450368136b1c572ca60519b788f9a2d793464f07",
   "js/adapters/camera-adapter.js": "62430e7bc412c84310062f83721f103405a43a89055fdb3bfb45928f1e98fe42",
   "js/adapters/can-adapter.js": "6ffc193350327615aa2eadcd421b5224b9fcdcb0c467de641072c969ab4ec885",
   "js/adapters/climate-adapter.js": "e9c48d51f33080152ff5df233908883427bb69dea019191db82e8b5a74baae9e",
@@ -29,8 +29,8 @@
   "js/core/sound.js": "a314831a321363a5fec4f4cde9952f9711ef32642587cb05dc04310e684e4180",
   "js/core/store.js": "75e3df21d1403a8b8c81dd8d47bf2fb6935bf398ed4a647689d11e61fa8423cc",
   "js/core/util.js": "43133aff6cb3cea9d8de2e7574e0fb1a5593b08fb82631d88a42df3c0c1f1ecf",
-  "js/modules/climate-island.js": "18c4248ca5c5c941db9010a1361c80c364ac1dbbdba88781048c217968beaa78",
-  "js/modules/climate.js": "59400394612943ef93e76de95b76411c52dd1799c1832db5110efdd22ac7c81b",
+  "js/modules/climate-island.js": "8017bcc505c95e700cd8abd1caff90422b1a4c7e26f6acd4f8af4eac2dca5551",
+  "js/modules/climate.js": "8e393da1aef01f2d37ef8ef1e8192944cd85a446d52660752d3062612e7da105",
   "js/modules/dashboard.js": "243e6724f0c01e08e8c2e7cc0ea292518575052fc7e9abb24d4a7f61c6cf4eb4",
   "js/modules/demo-panel.js": "64b128ebd5d56e36b80c117ee7eb2470f5aa66bfb3a88cf68fb83cb4f8d9e720",
   "js/modules/diagnostics.js": "fd11625dc743cd4bac18d3d597eed7e7065b7b563301f338f1a043b85502cba1",

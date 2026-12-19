@@ -166,6 +166,8 @@
       U.setText(U.$('[data-c=pw]', el), s.power === false ? 'Выкл' : 'Вкл');
       U.$('[data-k=recirc] use', el).setAttribute('href', s.recirc === false ? '#i-fresh' : '#i-recirc');
       U.setText(U.$('[data-c=recirc]', el), s.recirc === false ? 'Улица' : 'Салон');
+      // два режима забора воздуха — оба «горят», меняются значок и подпись
+      U.$('[data-k=recirc]', el).classList.toggle('on', s.recirc === true || s.recirc === false);
       // режим обдува и вентилятор
       U.$$('[data-c=modes] [data-m]', el).forEach(function (m) { m.classList.toggle('on', m.getAttribute('data-m') === s.mode); });
       U.$('[data-c=modes]', el).classList.toggle('unknown', !s.mode);
@@ -185,12 +187,7 @@
       this.renderNote(s);
       this.renderSetup(s, c.access);
     },
-    renderNote: function (s) {
-      var ago = s.updated ? Math.round((Date.now() - s.updated) / 1000) : null;
-      U.setText(U.$('[data-c=note]', this.el), s.ok
-        ? 'CAN-декодер · только чтение · управление — ручками на панели · ' + (ago < 5 ? 'обновлено сейчас' : 'обновлено ' + U.fmtAgo(ago))
-        : '');
-    },
+    renderNote: function () {},   // без служебных надписей на экране
     renderSetup: function (s, access) {
       var box = U.$('[data-c=setup]', this.el), html = '';
       if (access === 'unsupported') {

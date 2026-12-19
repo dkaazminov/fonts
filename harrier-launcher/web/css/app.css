@@ -673,3 +673,4 @@ body.live #scr-dashboard { padding: 0; }
 .ci-bars i { width: .22rem; border-radius: .1rem; background: var(--s4); }
 .ci-bars i.on { background: var(--accent); }
 .clr-zone .clr-chips { grid-template-columns: repeat(2, 7.2rem); }
+.clr-chip[data-k=recirc] svg { width: 1.5rem; height: 1.5rem; }
