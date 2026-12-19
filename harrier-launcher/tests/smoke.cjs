@@ -37,6 +37,27 @@ async function nav(page, s) {
   await page.goto(URL);
   await wait(page, 1500);
 
+  console.log('\n[00] Старый WebView магнитолы');
+  // по file:// браузер не даёт читать правила CSS — проверяем так же, как на магнитоле: страница по http
+  const http = require('http'), fs = require('fs');
+  const srv = http.createServer((q, r) => { try { r.end(fs.readFileSync(path.resolve(__dirname, '../web', '.' + q.url.split('?')[0]))); } catch (e) { r.statusCode = 404; r.end(); } });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  const hp = await browser.newPage({ viewport: { width: 1024, height: 600 } });
+  await hp.goto('http://127.0.0.1:' + srv.address().port + '/index.html'); await wait(hp, 800);
+  const gapFix = await hp.evaluate(() => {
+    const st = document.createElement('style'); st.textContent = '.tb-left { column-gap: 0 !important; gap: 0 !important; }'; document.head.appendChild(st);
+    const t = document.querySelector('.tb-time').getBoundingClientRect(), d = document.querySelector('.tb-date').getBoundingClientRect();
+    const before = d.left - t.right;
+    window.__compat.polyfill();
+    const t2 = document.querySelector('.tb-time').getBoundingClientRect(), d2 = document.querySelector('.tb-date').getBoundingClientRect();
+    const after = d2.left - t2.right;
+    st.remove(); document.getElementById('flex-gap-polyfill').remove();
+    return { before, after };
+  });
+  ok(gapFix.before < 1 && gapFix.after > 10, 'Без flex gap отступы восстанавливаются', gapFix);
+  await hp.close(); srv.close();
+  ok(await page.evaluate(() => getComputedStyle(document.querySelector('.hero-car')).filter === 'none'), 'На фото машины нет тяжёлых фильтров');
+
   console.log('\n[0] Манифест обновлений');
   ok(updFresh, 'web/update.json актуален (иначе: npm run update-manifest)');
 

@@ -47,7 +47,10 @@
       if (!HL.apps.available()) return;
       var a = HL.apps.find(HL.store.get(key));
       U.setText(U.$('[data-sub]', el), a ? a.label : 'Выбрать приложение');
+      var ico = U.$('.app-ico', el), html = a ? HL.apps.iconHtml(a) : '<span class="app-ico ' + cls + '">' + U.icon(icon) + '</span>';
+      if (ico.__h !== html) { var n = U.html(html); n.__h = html; ico.parentNode.replaceChild(n, ico); }
     }
+    el.addEventListener('error', function (e) { if (e.target.tagName === 'IMG') e.target.parentNode.classList.add('broken'); }, true);
     var off = HL.store.on('change:' + key, render); render();
     return { el: el, update: function () {}, destroy: off };
   }

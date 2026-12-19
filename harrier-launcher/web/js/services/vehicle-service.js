@@ -68,7 +68,8 @@
 
   VehicleService.prototype.start = function () {
     var self = this;
-    this._timer = setInterval(function () { self._poll(); }, 250);
+    // в рабочем режиме без OBD опрашивать нечего — обновляем экран раз в секунду, а не 4 раза
+    this._timer = setInterval(function () { self._poll(); }, HL.LIVE ? 1000 : 250);
     this._histTimer = setInterval(function () { self._sampleHistory(); }, 1000);
   };
 

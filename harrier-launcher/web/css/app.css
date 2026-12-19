@@ -42,6 +42,9 @@ html { font-size: 16px; }
 @media (max-aspect-ratio: 5/4) { html { font-size: min(calc(100vw / 40), calc(100vh / 50)); } }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+/* Старый WebView рисует жёлтую/оранжевую рамку вокруг нажатой кнопки — в машине она не нужна */
+*:focus { outline: none; }
+::selection { background: transparent; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden; }
 body { font-family: var(--ui); font-size: 1rem; line-height: 1.3; -webkit-user-select: none; user-select: none; -webkit-font-smoothing: antialiased; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
@@ -164,8 +167,7 @@ input[type=range]::-moz-range-thumb { width: 1.1rem; height: 1.1rem; border: 0; 
   background: radial-gradient(120% 90% at 55% 100%, #0f1a26 0%, #06080b 55%, #000 100%); }
 .hero-mark { position: absolute; left: 0; right: 0; top: 33%; text-align: center; font-size: 7.4rem; font-weight: 800; letter-spacing: .12em; color: rgba(255,255,255,.022); line-height: 1; pointer-events: none; white-space: nowrap; }
 .hero-floor { position: absolute; left: 8%; right: 8%; bottom: 7%; height: 16%; border-radius: 50%; background: radial-gradient(closest-side, rgba(var(--accent-rgb), .26), rgba(var(--accent-rgb), .06) 60%, transparent); }
-.hero-car { position: absolute; left: 3%; right: 3%; bottom: 8%; height: 58%; background: no-repeat center bottom / contain; filter: brightness(1.12) contrast(1.04) drop-shadow(0 0 .9rem rgba(140,190,255,.16)); }
-.hero-car.photo { filter: none; }
+.hero-car { position: absolute; left: 3%; right: 3%; bottom: 8%; height: 58%; background: no-repeat center bottom / contain; }
 .hero-car.photo { -webkit-mask-image: radial-gradient(ellipse 55% 60% at 50% 55%, #000 60%, transparent 100%); mask-image: radial-gradient(ellipse 55% 60% at 50% 55%, #000 60%, transparent 100%); }
 .hero-speed { position: absolute; left: 1.6rem; top: 1.2rem; }
 .hero-speed .v { font-size: 5.4rem; font-weight: 200; line-height: .9; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
@@ -355,7 +357,7 @@ input[type=range]::-moz-range-thumb { width: 1.1rem; height: 1.1rem; border: 0; 
 .diag-body { padding: .9rem 1rem; overflow-y: auto; min-height: 0; }
 .diag-body h3 { margin: 0 0 .7rem; font-weight: 400; font-size: 1.1rem; }
 .diag-body h4 { margin: 1rem 0 .4rem; font-weight: 500; font-size: .8rem; color: var(--text2); }
-.diag-body .mono { font-family: ui-monospace, "Roboto Mono", monospace; font-size: .74rem; color: var(--text2); overflow-wrap: anywhere; }
+.diag-body .mono { font-family: ui-monospace, "Roboto Mono", monospace; font-size: .74rem; color: var(--text2); overflow-wrap: break-word; word-break: break-all; }
 .plist { list-style: none; margin: 0; padding: 0; }
 .plist li { padding: .3rem 0; border-bottom: 1px solid var(--line); font-size: .8rem; }
 .adapters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
@@ -408,7 +410,7 @@ input[type=range]::-moz-range-thumb { width: 1.1rem; height: 1.1rem; border: 0; 
 #launcher { position: absolute; top: 2.6rem; left: 0; right: 0; bottom: 4rem; z-index: 20; background: #000; display: flex; align-items: center; justify-content: center; opacity: 0; visibility: hidden; transform: scale(1.02); transition: opacity .25s var(--ease), transform .25s var(--ease), visibility 0s linear .25s; }
 #launcher.open { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
 #launcher { display: block; }
-.apps-wrap { position: absolute; inset: 0; overflow-y: auto; padding: 1.4rem 2rem 2rem; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.apps-wrap { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow-y: auto; padding: 1.4rem 2rem 2rem; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .apps-wrap::-webkit-scrollbar { display: none; }
 .apps-title { font-size: 1rem; color: var(--text); text-align: center; margin-bottom: 1rem; }
 .apps-title:empty { display: none; }
@@ -419,7 +421,7 @@ input[type=range]::-moz-range-thumb { width: 1.1rem; height: 1.1rem; border: 0; 
 #launcher.picking .apps.own, #launcher.picking .apps-sep { display: none; }
 .app { position: relative; display: flex; flex-direction: column; align-items: center; gap: .5rem; font-size: .76rem; color: #d5d9de; min-width: 0; }
 .app-l { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 .2rem; }
-.app .app-ico { width: 4.1rem; height: 4.1rem; border-radius: 1.2rem; box-shadow: 0 .5rem 1.4rem rgba(0,0,0,.5); transition: transform .12s; }
+.app .app-ico { width: 4.1rem; height: 4.1rem; border-radius: 1.2rem; transition: transform .12s; }
 .app .app-ico svg { width: 2rem; height: 2rem; }
 .app:active .app-ico { transform: scale(.92); }
 .app-ico.real { background: none; box-shadow: none; border-radius: 0; }

@@ -9,7 +9,8 @@
     'ru.yandex.music', 'com.zvooq.openplay', 'com.uma.musicvk', 'com.spotify.music', 'com.google.android.youtube',
     'com.google.android.apps.youtube.music', 'com.android.chrome', 'com.android.settings'
   ];
-  var NAV_HINT = /navi|maps|dgis|waze|navitel|osmand|navigat/i;
+  var NAV_HINT = /yandexnavi|yandexmaps|dgis|apps\.maps|waze|navitel|osmand|sygic|citymaps|maps\.me|here\.app|navigator/i;
+  var NOT_APP = /av[-_ ]?in|avin|aux|radio|bluetooth|\.bt\b|dvr|camera|settings/i;
   var MUSIC_HINT = /music|zvooq|spotify|player|radio|audio|vkontakte|deezer/i;
 
   function Apps() {
@@ -32,6 +33,9 @@
     this.list = raw.map(function (a) { return { id: a.pkg + '/' + a.cls, pkg: a.pkg, cls: a.cls, label: a.label || a.pkg }; })
       .sort(function (x, y) { return x.label.localeCompare(y.label, 'ru', { sensitivity: 'base' }); });
     this.loaded = true;
+    // AV-IN, радио и т. п. навигатором быть не могут — сбрасываем ошибочный выбор, спросим заново
+    var nav = this.find(HL.store.get('navPackage'));
+    if (nav && NOT_APP.test(nav.pkg + ' ' + nav.label)) HL.store.set('navPackage', '');
     this._ensureFavs();
     this.emit('change', this.list);
     return this.list;
@@ -84,7 +88,8 @@
   Apps.prototype.suggest = function (kind) {
     var re = kind === 'music' ? MUSIC_HINT : NAV_HINT;
     var l = this.all().slice();
-    return l.filter(function (a) { return re.test(a.pkg + ' ' + a.label); }).concat(l.filter(function (a) { return !re.test(a.pkg + ' ' + a.label); }));
+    var hit = function (a) { return re.test(a.pkg + ' ' + a.label) && !NOT_APP.test(a.pkg + ' ' + a.label); };
+    return l.filter(hit).concat(l.filter(function (a) { return !hit(a); }));
   };
 
   HL.apps = new Apps();
