@@ -238,10 +238,40 @@ async function nav(page, s) {
   ok(await page.evaluate(() => !document.getElementById('launcher').classList.contains('open')), '«Назад» закрывает меню приложений');
   await page.evaluate(() => HL.store.reset()); await page.evaluate(() => HL.app.applyTheme());
 
+  console.log('\n[12] Звуки нажатий');
+  const snd = () => page.evaluate(() => ({ last: HL.sound.last, count: HL.sound.count }));
+  await nav(page, 'dashboard'); await wait(page, 200);
+  await page.click('#sysbar [data-sb=apps]'); await wait(page, 150);
+  ok((await snd()).last === 'open', 'Открытие меню — звук перехода');
+  await page.click('#sysbar [data-sb=back]'); await wait(page, 150);
+  ok((await snd()).last === 'back', '«Назад» — свой звук');
+  const acOn = await page.evaluate(() => HL.app.climate.getState().ac);
+  await page.click('#sysbar [data-a=ac]'); await wait(page, 150);
+  ok((await snd()).last === (acOn ? 'off' : 'on'), 'A/C — звук включения/выключения по состоянию', await snd());
+  await page.click('#sysbar [data-a=ac]'); await wait(page, 150);
+  ok((await snd()).last === (acOn ? 'on' : 'off'), 'Повторное нажатие A/C — обратный звук');
+  await page.click('#sysbar .sb-temp [data-t="1"]'); await wait(page, 150);
+  ok((await snd()).last === 'tick', 'Шаг температуры — короткий тик');
+  await page.evaluate(() => HL.app.climate.setTemp(99)); await wait(page, 100);
+  await page.click('#sysbar .sb-temp [data-t="1"]'); await wait(page, 150);
+  ok((await snd()).last === 'error', 'Упор в предел HI — звук ошибки');
+  await page.evaluate(() => HL.app.climate.setTemp(22));
+  ok(await page.evaluate(() => !!HL.sound && HL.sound.play('tap') === true), 'Web Audio доступен, звук воспроизводится');
+  await nav(page, 'settings'); await wait(page, 300);
+  ok(await page.$('[data-sw=sound].on') !== null && await page.$('[data-seg=soundTheme]') !== null, 'В настройках есть звук, громкость и стиль');
+  await page.click('[data-seg=soundTheme] [data-val=mech]'); await wait(page, 100);
+  ok(await page.evaluate(() => HL.store.get('soundTheme')) === 'mech', 'Смена стиля звука');
+  await page.click('[data-sw=sound]'); await wait(page, 100);
+  const c0 = (await snd()).count;
+  await page.click('#sysbar [data-sb=apps]'); await wait(page, 150);
+  await page.click('#sysbar [data-sb=back]'); await wait(page, 150);
+  ok((await snd()).count === c0, 'Выключенные звуки не играют');
+  await page.evaluate(() => HL.store.reset());
+
   ok(errors.length === 0, 'Нет ошибок JavaScript в консоли', errors);
 
   if (SHOTS) {
-    console.log('\n[12] Скриншоты');
+    console.log('\n[13] Скриншоты');
     const out = path.resolve(__dirname, '../docs/screenshots');
     for (const [w, h] of [[1024, 600], [800, 480], [1280, 720]]) {
       const p = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: w === 1024 ? 2 : 1 });

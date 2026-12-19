@@ -218,7 +218,7 @@
       var self = this, timer = null;
       el.addEventListener('pointerdown', function () {
         if (self.editing) return;
-        timer = setTimeout(function () { self.setEditing(true); }, 700);
+        timer = setTimeout(function () { self.setEditing(true); HL.sound.play('on'); }, 700);
       });
       ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { el.addEventListener(ev, function () { clearTimeout(timer); }); });
     },

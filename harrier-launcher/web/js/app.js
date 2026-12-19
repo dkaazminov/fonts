@@ -141,10 +141,26 @@
     },
 
     /** Унифицированная обработка результата климат-команды (ошибки — в тост). */
+    /** Все команды климата от пользователя проходят здесь; звук — по фактическому изменению. */
     climateCmd: function (p) {
-      if (p && p.catch) p.catch(function (e) { HL.ui.toast(e.message, 'error'); });
+      if (!p || !p.then) return;
+      var pre = app._climatePre || app.climate.getState();
+      p.then(function (s) {
+        app._climatePre = s;
+        if (!s || !pre) return;
+        var keys = ['power', 'auto', 'ac', 'recirc', 'rearDefog'], name = null;
+        if ((s.mode === 'def') !== (pre.mode === 'def')) name = s.mode === 'def' ? 'on' : 'off';
+        for (var i = 0; i < keys.length && !name; i++) if (!!s[keys[i]] !== !!pre[keys[i]]) name = s[keys[i]] ? 'on' : 'off';
+        if (!name && s.mode !== pre.mode) name = 'tap';
+        if (!name && (s.temp !== pre.temp || s.fan !== pre.fan)) name = 'tick';
+        if (!name) name = 'error'; // упёрлись в предел (LO/HI, 1/7)
+        HL.sound.play(name);
+      }, function (e) { HL.sound.play('error'); HL.ui.toast(e.message, 'error'); });
     }
   };
+
+  // снимок климата до нажатия — чтобы понять, что именно изменила команда
+  document.addEventListener('pointerdown', function () { if (app.climate) app._climatePre = app.climate.getState(); }, true);
 
   HL.app = app;
   // Хук для Android-оболочки: MainActivity вызывает HL.app.onBack()

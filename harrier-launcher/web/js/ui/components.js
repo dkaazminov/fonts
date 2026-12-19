@@ -5,6 +5,7 @@
   var ui = {};
 
   ui.toast = function (msg, kind) {
+    if ((kind === 'error' || kind === 'warn') && HL.sound) HL.sound.play('error');
     var box = document.getElementById('toasts');
     var el = U.html('<div class="toast ' + (kind || '') + '">' + U.esc(msg) + '</div>');
     box.appendChild(el);

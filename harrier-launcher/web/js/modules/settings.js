@@ -19,15 +19,18 @@
       U.on(el, '[data-sw]', function (e, b) {
         var k = b.getAttribute('data-sw');
         HL.store.set(k, !HL.store.get(k)); self.render();
+        if (k === 'sound' && HL.store.get('sound')) HL.sound.play('on');
       });
       U.on(el, '[data-seg] [data-val]', function (e, b) {
         var k = b.parentNode.getAttribute('data-seg');
         HL.store.set(k, b.getAttribute('data-val')); self.render();
+        if (k === 'soundTheme') HL.sound.play('on', { force: true });
       });
       U.on(el, '[data-accent]', function (e, b) { HL.store.set('accent', b.getAttribute('data-accent')); self.render(); });
       U.on(el, '[data-do]', function (e, b) { self.action(b.getAttribute('data-do')); });
       el.addEventListener('input', function (e) {
         if (e.target.name === 'brightness') { HL.ui.paintRange(e.target); HL.store.set('brightness', +e.target.value); }
+        if (e.target.name === 'soundVolume') { HL.ui.paintRange(e.target); HL.store.set('soundVolume', +e.target.value); U.setText(U.$('[data-vol]', el), e.target.value + '%'); HL.sound.play('tick'); }
       });
       el.addEventListener('change', function (e) {
         if (e.target.name === 'musicPackage' || e.target.name === 'navPackage') HL.store.set(e.target.name, e.target.value.trim());
@@ -54,6 +57,11 @@
           }).join('') + '</div></div>' +
           '<div class="srow"><span class="sl">Яркость интерфейса<small>' + s.brightness + '%</small></span><input type="range" name="brightness" min="30" max="100" value="' + s.brightness + '" style="width:12rem"></div>' +
           '<div class="srow"><span class="sl">Упрощённая анимация<small>Для слабых процессоров</small></span>' + HL.ui.switchHtml('reduceMotion', s.reduceMotion) + '</div>' +
+        '</div>' +
+        '<div class="card"><div class="panel-h">Звук</div>' +
+          '<div class="srow"><span class="sl">Звуки нажатий<small>Кнопки, переключатели, температура и вентилятор</small></span>' + HL.ui.switchHtml('sound', s.sound) + '</div>' +
+          '<div class="srow' + (s.sound ? '' : ' dim') + '"><span class="sl">Громкость<small data-vol>' + s.soundVolume + '%</small></span><input type="range" name="soundVolume" min="5" max="100" value="' + s.soundVolume + '" style="width:12rem"' + (s.sound ? '' : ' disabled') + '></div>' +
+          '<div class="srow' + (s.sound ? '' : ' dim') + '"><span class="sl">Стиль звука<small>Нажмите, чтобы послушать</small></span>' + seg('soundTheme', [['soft', 'Мягкий'], ['digital', 'Цифровой'], ['mech', 'Щелчок']]) + '</div>' +
         '</div>' +
         '<div class="card"><div class="panel-h">Автомобиль</div>' +
           '<div class="srow"><span class="sl">Двигатель<small>Шкала тахометра и DEMO-профиль</small></span>' + seg('engine', [['1MZ-FE', '3.0 V6'], ['5S-FE', '2.2 I4']]) + '</div>' +
