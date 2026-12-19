@@ -15,7 +15,7 @@
     { id: 'settings', name: 'Настройки', icon: 'settings', cls: 'ico-set', go: 'settings' },
     { id: 'demo', name: 'DEMO-панель', icon: 'sliders', cls: 'ico-demo', demo: true, demoOnly: true }
   ];
-  var KIND = { music: 'музыки', navigation: 'навигации' };
+  var KIND = { music: 'музыки', navigation: 'навигации', phone: 'телефона', radio: 'радио', video: 'видео' };
 
   var L = {
     pick: null,
@@ -44,7 +44,7 @@
         if (!a) return;
         if (self.pick) {
           var kind = self.pick;
-          HL.store.set(kind === 'music' ? 'musicPackage' : 'navPackage', a.pkg);
+          HL.store.set(HL.apps.KINDS[kind].key, a.pkg);
           self.close();
           HL.ui.toast('Для ' + KIND[kind] + ': ' + a.label, 'ok');
           if (self._afterPick) self._afterPick(a);

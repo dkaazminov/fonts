@@ -110,15 +110,16 @@
       el.innerHTML =
         '<div class="clr">' +
           '<div class="clr-main">' +
-            '<div class="clr-zone"><span class="clr-lbl">Слева</span><span class="clr-t" data-t="L">--</span></div>' +
+            '<div class="clr-zone">' +
+              '<span class="clr-lbl">Климат-контроль</span>' +
+              '<span class="clr-t" data-t="L">--</span>' +
+              '<div class="clr-chips">' +
+                '<span class="clr-chip" data-k="auto"><b>AUTO</b></span>' +
+                '<span class="clr-chip" data-k="ac">' + U.icon('snow') + 'A/C</span>' +
+                '<span class="clr-chip" data-k="fan">' + U.icon('fan') + '<span data-c="fan">—</span></span>' +
+              '</div>' +
+            '</div>' +
             '<div class="cv clr-cv" data-c="visual"><div class="cv-svg"></div><div class="clr-glow"></div></div>' +
-            '<div class="clr-zone"><span class="clr-lbl">Справа</span><span class="clr-t" data-t="R">--</span></div>' +
-          '</div>' +
-          '<div class="clr-chips">' +
-            '<span class="clr-chip" data-k="auto"><b>AUTO</b></span>' +
-            '<span class="clr-chip" data-k="ac">' + U.icon('snow') + 'A/C</span>' +
-            '<span class="clr-chip" data-k="dual"><b>DUAL</b></span>' +
-            '<span class="clr-chip" data-k="fan">' + U.icon('fan') + '<span data-c="fan">—</span></span>' +
           '</div>' +
           '<div class="clr-note" data-c="note"></div>' +
           '<div class="clr-setup" data-c="setup"></div>' +
@@ -137,12 +138,12 @@
     show: function () { this.c.refresh(); },
     render: function (s) {
       var el = this.el, c = this.c;
-      ['L', 'R'].forEach(function (z) {
+      ['L'].forEach(function (z) {   // Harrier 1-го поколения — одна зона, одна температура
         var v = s['temp' + z], t = HL.ClimateAdapter.formatTemp(v), n = U.$('[data-t=' + z + ']', el);
         var html = t + (t === 'LO' || t === 'HI' || t === '--' ? '' : '<small>°C</small>');
         if (n.__h !== html) { n.innerHTML = html; n.__h = html; }
       });
-      ['auto', 'ac', 'dual'].forEach(function (k) {
+      ['auto', 'ac'].forEach(function (k) {
         var chip = U.$('[data-k=' + k + ']', el);
         chip.classList.toggle('on', s[k] === true);
         chip.classList.toggle('unknown', s[k] === null || s[k] === undefined);

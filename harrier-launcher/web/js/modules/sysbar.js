@@ -11,6 +11,17 @@
       // В рабочем режиме (APK) кнопки виртуального климата и регистратора скрыты:
       // управлять климатом с экрана нельзя, а камеры к лаунчеру пока не подключены.
       var lh = HL.LIVE ? ' live-hide' : '';
+      // APK: как в заводском интерфейсе Teyes — крупные кнопки приложений, климат по центру.
+      // «Домой» и «Назад» — в верхней строке.
+      var L = function (kind, label) { return '<button class="sb-btn sb-big" data-launch="' + kind + '" aria-label="' + label + '">' + U.icon(HL.apps.KINDS[kind].icon) + '</button>'; };
+      if (HL.LIVE) {
+        el.classList.add('sb-live');
+        el.innerHTML = L('navigation', 'Навигация') + L('phone', 'Телефон') + L('radio', 'Радио') +
+          '<button class="sb-clim" data-sb="climate" aria-label="Климат">' + U.icon('fan') +
+            '<span class="sb-temp"><span class="num" data-sbv="temp">--</span></span></button>' +
+          L('music', 'Музыка') + L('video', 'Видео') +
+          '<button class="sb-btn sb-big" data-sb="apps" aria-label="Приложения">' + U.icon('apps') + '</button>';
+      } else
       el.innerHTML =
         '<button class="sb-btn" data-sb="back" aria-label="Назад">' + U.icon('back') + '</button>' +
         '<button class="sb-btn" data-sb="home" aria-label="Главная">' + U.icon('home') + '</button>' +
@@ -39,10 +50,10 @@
         else if (a === 'apps') HL.modules.launcher.toggle();
         else { HL.modules.launcher.close(); HL.app.go(a === 'home' ? 'dashboard' : a); }
       });
-      U.$$('[data-t]', el).forEach(function (b) {
+      U.$$('[data-t]', el).forEach(function (b) {  // стрелки температуры — только DEMO
         U.holdRepeat(b, function () { HL.app.climateCmd(c.stepTemp(+b.getAttribute('data-t'))); });
       });
-      U.$('[data-sbv=temp]', el).addEventListener('click', function () { HL.app.go('climate'); });
+      if (!HL.LIVE) U.$('[data-sbv=temp]', el).addEventListener('click', function () { HL.app.go('climate'); });
       c.on('state', this.render.bind(this));
       HL.bus.on('screen', this.markScreen.bind(this));
       this.render(c.getState());

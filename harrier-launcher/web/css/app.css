@@ -483,12 +483,14 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 
 /* ---------- Климат с CAN-декодера (APK, только чтение) ---------- */
 body.live #sysbar.no-climate .sb-temp { display: none; }
-.clr { position: relative; height: 100%; display: grid; grid-template-rows: minmax(0, 1fr) auto auto; gap: .6rem; }
-.clr-main { display: grid; grid-template-columns: 10rem minmax(0, 1fr) 10rem; min-height: 0; align-items: center; }
-.clr-zone { display: flex; flex-direction: column; align-items: center; }
+.clr { position: relative; height: 100%; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: .6rem; }
+.clr-main { display: grid; grid-template-columns: 17rem minmax(0, 1fr); min-height: 0; align-items: center; }
+.clr-zone { display: flex; flex-direction: column; align-items: flex-start; padding-left: 1.6rem; }
+.clr-zone .clr-chips { flex-direction: column; align-items: flex-start; margin-top: 1.4rem; }
+.clr-zone .clr-chip { min-width: 9rem; justify-content: flex-start; height: 3rem; font-size: .9rem; }
 .clr-lbl { color: var(--text2); font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; margin-bottom: .3rem; }
-.clr-t { font-size: 3.6rem; font-weight: 200; font-variant-numeric: tabular-nums; line-height: 1; }
-.clr-t small { font-size: 1rem; color: var(--text2); margin-left: .15rem; vertical-align: top; }
+.clr-t { font-size: 5.4rem; font-weight: 200; font-variant-numeric: tabular-nums; line-height: 1; }
+.clr-t small { font-size: 1.3rem; color: var(--text2); margin-left: .15rem; vertical-align: top; }
 .clr-cv { height: 100%; }
 .clr-glow { position: absolute; left: 15%; right: 15%; top: 20%; bottom: 10%; border-radius: 50%;
   background: radial-gradient(closest-side, var(--clglow, transparent), transparent); transition: background .8s; pointer-events: none; }
@@ -522,3 +524,47 @@ body.live #sysbar.no-climate .sb-temp { display: none; }
 .ci-fan { display: inline-flex; align-items: center; gap: .2rem; color: var(--text2); font-size: .8rem; }
 .ci-fan svg { width: 1rem; height: 1rem; }
 .ci-chip.hidden, .ci-fan.hidden { display: none; }
+
+/* ---------- APK: крупные панели как в заводском интерфейсе Teyes ---------- */
+body.live #app { grid-template-rows: 3.3rem minmax(0, 1fr) 4.9rem; }
+body.live #topbar { padding: 0 .6rem; font-size: .95rem; }
+body.live .tb-left, body.live .tb-right { gap: .5rem; }
+body.live .tb-time { font-size: 1.15rem; }
+.tb-btn { width: 3rem; height: 3rem; border-radius: .85rem; display: flex; align-items: center; justify-content: center; color: #c5c9cf; position: relative; transition: background-color .2s, transform .12s; }
+.tb-btn svg { width: 1.55rem; height: 1.55rem; }
+.tb-btn:active { background: var(--s3); transform: scale(.93); }
+.tb-vol { position: absolute; right: .1rem; bottom: .25rem; font-size: .6rem; color: var(--text2); font-variant-numeric: tabular-nums; }
+.tb-st { display: flex; align-items: center; color: var(--text); padding: 0 .15rem; }
+.tb-st svg { width: 1.25rem; height: 1.25rem; }
+.tb-st.off { color: var(--text3); }
+.tb-st[data-st=night] { color: var(--accent); }
+
+#sysbar.sb-live { justify-content: space-around; padding: 0 1rem .3rem; gap: 0; }
+.sb-btn.sb-big { width: 4.4rem; height: 4.2rem; border-radius: 1.1rem; }
+.sb-btn.sb-big svg { width: 2.05rem; height: 2.05rem; }
+.sb-clim { height: 4.2rem; min-width: 9rem; padding: 0 1.2rem; border-radius: 2.1rem; background: var(--s2);
+  display: flex; align-items: center; justify-content: center; gap: .6rem; color: #c5c9cf; transition: transform .12s, background-color .2s; }
+.sb-clim svg { width: 1.7rem; height: 1.7rem; color: var(--accent); }
+.sb-clim:active { transform: scale(.95); background: var(--s3); }
+.sb-clim .num { font-size: 1.6rem; font-weight: 300; }
+.sb-clim .num small { font-size: .8rem; color: var(--text2); }
+body.live #sysbar.no-climate .sb-clim .sb-temp { display: block; }
+body.live #sysbar.no-climate .sb-clim .num { color: var(--text3); }
+
+/* шкала громкости */
+.vol-pop { position: absolute; right: 1rem; top: 3.6rem; z-index: 66; display: flex; align-items: center; gap: .9rem; width: 26rem; height: 4.2rem; padding: 0 1.2rem 0 .6rem;
+  border-radius: 1.4rem; background: #15181d; border: 1px solid rgba(255, 255, 255, .07); box-shadow: 0 .8rem 2.2rem rgba(0, 0, 0, .65);
+  opacity: 0; transform: translateY(-.8rem); pointer-events: none; transition: opacity .2s, transform .25s var(--ease); }
+.vol-pop.open { opacity: 1; transform: none; pointer-events: auto; }
+.vol-mute { width: 3rem; height: 3rem; border-radius: .9rem; display: flex; align-items: center; justify-content: center; color: var(--text); flex: none; }
+.vol-mute svg { width: 1.6rem; height: 1.6rem; }
+.vol-pop input[type=range] { flex: 1; min-width: 0; }
+.vol-val { width: 2rem; text-align: right; font-size: 1.3rem; }
+
+/* крупнее значки избранного и меню приложений */
+body.live .favs .app .app-ico { width: 4.4rem; height: 4.4rem; }
+body.live .favs .app { font-size: .8rem; }
+body.live .app .app-ico { width: 4.6rem; height: 4.6rem; }
+body.live .apps { grid-template-columns: repeat(auto-fill, minmax(7.4rem, 1fr)); }
+body.live .app { font-size: .82rem; }
+.cl-island > svg { width: 1.3rem; height: 1.3rem; color: var(--accent); }

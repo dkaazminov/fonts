@@ -54,6 +54,11 @@
     favInit: false,            // избранное по умолчанию уже заполнено
     favApps: [],               // избранные приложения на главном экране: ['pkg/Activity', ...]
     navPackage: '',            // пакет навигации
+    phonePackage: '',          // телефон (Bluetooth) прошивки
+    radioPackage: '',          // радио прошивки
+    videoPackage: '',          // видеоплеер
+    nightBrightness: 55,       // яркость интерфейса при включённых фарах (ночной режим прошивки), %
+    autoNight: true,           // следовать за фарами (ночной режим магнитолы)
     dvrSource: 'demo-front'
   };
 

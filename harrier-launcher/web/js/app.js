@@ -2,7 +2,7 @@
 (function (HL) {
   'use strict';
   var U = HL.util;
-  HL.VERSION = '0.6.0';
+  HL.VERSION = '0.7.0';
   var SCREENS = ['dashboard', 'climate', 'dvr', 'monitor', 'diagnostics', 'settings'];
   var TITLES = { dashboard: '', climate: 'КЛИМАТ', dvr: 'ВИДЕОРЕГИСТРАТОР', monitor: 'ДАТЧИКИ', diagnostics: 'ДИАГНОСТИКА', settings: 'НАСТРОЙКИ' };
 
@@ -49,12 +49,12 @@
       M.settings.init(U.$('#scr-settings'));
       M.dashboard.init(U.$('#scr-dashboard'));
       M.demoPanel.init(U.$('#demoPanel'));
-      if (live) M.climateIsland.init(U.$('#app'));
+      if (live) { M.climateIsland.init(U.$('#app')); M.statusbar.init(U.$('#topbar')); }
 
       this.bindNav();
       this.bindIndicators();
       this.applyTheme();
-      HL.store.on('change', function (e) { if (['accent', 'brightness', 'reduceMotion'].indexOf(e.key) >= 0) app.applyTheme(); });
+      HL.store.on('change', function (e) { if (['accent', 'brightness', 'reduceMotion', 'nightBrightness', 'autoNight'].indexOf(e.key) >= 0) app.applyTheme(); });
 
       this.vehicle.start();
       HL.diagLog.add('info', 'Система', 'Harrier Launcher ' + HL.VERSION + (live ? ' запущен' : ' запущен в DEMO MODE'));
@@ -161,8 +161,26 @@
       document.body.classList.toggle('reduce-motion', !!s.get('reduceMotion'));
       var night = U.$('#night');
       if (!night) { night = document.createElement('div'); night.id = 'night'; U.$('#app').appendChild(night); }
-      night.style.opacity = ((100 - s.get('brightness')) / 100 * 0.85).toFixed(2);
+      night.style.opacity = ((100 - this.brightness()) / 100 * 0.85).toFixed(2);
+      document.body.classList.toggle('is-night', !!this.night);
     },
+    /** Яркость интерфейса сейчас: при включённых фарах (ночной режим магнитолы) — ночная. */
+    brightness: function () {
+      var s = HL.store;
+      return this.night && s.get('autoNight') ? Math.min(s.get('brightness'), s.get('nightBrightness')) : s.get('brightness');
+    },
+    night: false,
+    /** MainActivity: прошивка включила/выключила ночной режим (по сигналу фар с CAN-декодера). */
+    onNight: function (on) {
+      on = !!on;
+      if (on === app.night) return;
+      app.night = on;
+      app.applyTheme();
+      if (HL.modules.statusbar && HL.modules.statusbar.el) HL.modules.statusbar.renderNight(on);
+      HL.bus.emit('night', on);
+    },
+    /** MainActivity: громкость изменили кнопками руля или ручкой. */
+    onVolume: function (v) { if (HL.modules.statusbar && HL.modules.statusbar.el) HL.modules.statusbar.onVolumeExternal(v); },
 
     /** Унифицированная обработка результата климат-команды (ошибки — в тост). */
     /* ---- обновления по воздуху (APK): MainActivity сообщает о каждом шаге ---- */

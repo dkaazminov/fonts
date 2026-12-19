@@ -318,6 +318,8 @@ async function nav(page, s) {
       shareText(subj, text) { window.__shared = text; return true; },
       climateAccess() { return window.__climAccess || 'off'; }, getClimate() { return window.__climJson || ''; },
       openClimateAccess() { window.__openedAcc = (window.__openedAcc || 0) + 1; return true; },
+      getVolume() { return JSON.stringify({ cur: window.__vol === undefined ? 12 : window.__vol, max: 30 }); }, setVolume(v) { window.__vol = v; },
+      getNet() { return window.__net || 'wifi'; }, isNight() { return !!window.__night; },
       getHeadUnitInfo() { return JSON.stringify({ manufacturer: 'UNISOC', model: 'TEST-8141', release: '10', sdk: 29, display: 'test-fw',
         hardware: 'ums512', board: 'test', webview: 'com.android.webview 83.0',
         canPackages: [{ pkg: 'com.syu.canbus', label: 'Canbus', system: true }], canProps: ['[persist.sys.canbus]: [toyota]'] }); }
@@ -356,8 +358,9 @@ async function nav(page, s) {
   }
   await gp.evaluate(() => HL.app.go('dashboard')); await wait(gp, 200);
   ok(await gp.evaluate(() => HL.LIVE && !HL.store.get('demoMode')), 'Рабочий режим включается сам в APK');
-  ok(await gp.evaluate(() => getComputedStyle(document.querySelector('#sysbar [data-a=ac]')).display === 'none' && !!document.querySelector('#sysbar [data-launch=navigation]')),
-    'На панели нет виртуального климата, есть навигация и музыка');
+  ok(await gp.evaluate(() => !document.querySelector('#sysbar [data-a], #sysbar [data-t]') &&
+    ['navigation', 'phone', 'radio', 'music', 'video'].every(k => !!document.querySelector('#sysbar [data-launch=' + k + ']'))),
+    'Нижняя панель как у Teyes: навигация, телефон, радио, музыка, видео; без кнопок управления климатом');
   ok(await gp.evaluate(() => [...document.querySelectorAll('#dashSide > .w')].map(w => w.dataset.w).join()) === 'favs,music,nav', 'Справа: избранное, музыка, навигация');
   const favLabels = await gp.evaluate(() => [...document.querySelectorAll('[data-w=favs] [data-fav] .app-l')].map(e => e.textContent));
   ok(favLabels.includes('Яндекс Навигатор') && favLabels.includes('YouTube') && !favLabels.includes('Регистратор'), 'Избранное заполнилось известными приложениями', favLabels);
@@ -373,7 +376,7 @@ async function nav(page, s) {
   const bb = await dvrBtn.boundingBox();
   await gp.mouse.move(bb.x + bb.width / 2, bb.y + 20); await gp.mouse.down(); await wait(gp, 900); await gp.mouse.up(); await wait(gp, 200);
   ok(await gp.evaluate(() => HL.store.get('favApps').includes('com.example.dvr/com.example.dvr.Main') && window.__launched.length === 0), 'Удержание закрепляет приложение, не запуская его');
-  await gp.click('#sysbar [data-sb=back]'); await wait(gp, 200);
+  await gp.click('#topbar [data-sb2=back]'); await wait(gp, 200);
   ok(await gp.evaluate(() => [...document.querySelectorAll('[data-w=favs] .app-l')].some(e => e.textContent === 'Регистратор')), 'Закреплённое появилось на главном экране');
   await gp.click('#sysbar [data-launch=music]'); await wait(gp, 300);
   ok(await gp.evaluate(() => HL.modules.launcher.isOpen && HL.modules.launcher.pick === 'music'), 'Музыка в первый раз — выбор приложения');
@@ -408,16 +411,17 @@ async function nav(page, s) {
   const clim = () => gp.evaluate(() => {
     const el = document.querySelector('#scr-climate');
     const setup = el.querySelector('[data-c=setup]');
-    return { L: el.querySelector('[data-t=L]').textContent, R: el.querySelector('[data-t=R]').textContent,
+    return { L: el.querySelector('[data-t=L]').textContent, 
       setupOpen: setup.classList.contains('open'), setup: setup.textContent,
-      auto: el.querySelector('[data-k=auto]').className, ac: el.querySelector('[data-k=ac]').className, dual: el.querySelector('[data-k=dual]').className,
+      auto: el.querySelector('[data-k=auto]').className, ac: el.querySelector('[data-k=ac]').className, fan: el.querySelector('[data-k=fan]').className,
+      zones: el.querySelectorAll('.clr-t').length,
       sb: document.querySelector('[data-sbv=temp]').textContent, sbHidden: document.querySelector('#sysbar').classList.contains('no-climate'),
       text: el.textContent };
   });
   ok(await gp.evaluate(() => HL.app.climate.readOnly === true && !document.querySelector('#sysbar [data-sb=climate]').closest('.live-hide')), 'В APK климат — с CAN, кнопка «Климат» на панели видна');
   await gp.evaluate(() => HL.app.go('climate')); await wait(gp, 300);
   let cs = await clim();
-  ok(cs.setupOpen && /Включите климат/.test(cs.setup) && cs.sbHidden, 'Чтение выключено — подсказка, как включить; температуры на панели нет', cs);
+  ok(cs.setupOpen && /Включите климат/.test(cs.setup) && cs.sbHidden && /--/.test(cs.sb), 'Чтение выключено — подсказка, как включить; на панели «--»', cs);
   await gp.click('#scr-climate [data-do=access]'); await wait(gp, 100);
   ok(await gp.evaluate(() => window.__openedAcc === 1), 'Кнопка открывает «Спец. возможности»');
   await gp.evaluate(() => { window.__climAccess = 'on'; HL.app.climate.refresh(); }); await wait(gp, 100);
@@ -425,8 +429,8 @@ async function nav(page, s) {
   ok(cs.setupOpen && /Покрутите/.test(cs.setup), 'Включено, данных ещё нет — «покрутите ручку»', cs);
   await gp.evaluate(() => HL.app.onClimate({ ok: true, ts: Date.now(), tempL: 22.5, tempR: 23, auto: true, ac: false, dual: null, fan: null })); await wait(gp, 100);
   cs = await clim();
-  ok(!cs.setupOpen && /22,5/.test(cs.L) && /23,0/.test(cs.R), 'Температуры слева и справа с CAN', cs);
-  ok(/\bon\b/.test(cs.auto) && !/\bon\b/.test(cs.ac) && /unknown/.test(cs.dual), 'AUTO горит, A/C выключен, неизвестное состояние не выдумывается', cs);
+  ok(!cs.setupOpen && /22,5/.test(cs.L) && cs.zones === 1, 'Одна температура с CAN (Harrier — однозонный климат)', cs);
+  ok(/\bon\b/.test(cs.auto) && !/\bon\b/.test(cs.ac) && /unknown/.test(cs.fan), 'AUTO горит, A/C выключен, неизвестное (вентилятор) не выдумывается', cs);
   ok(/22,5/.test(cs.sb) && !cs.sbHidden, 'Температура климата на нижней панели', cs);
   ok(!/DEMO/.test(cs.text) && /только чтение/.test(cs.text), 'На экране климата нет DEMO, указано «только чтение»', cs.text);
   const ro = await gp.evaluate(() => HL.app.climate.stepTemp(1).then(() => 'sent', e => e.message));
@@ -442,6 +446,33 @@ async function nav(page, s) {
   ok(await gp.evaluate(() => /LO/.test(document.querySelector('[data-sbv=temp]').textContent)), 'Пропущенное событие подхватывается опросом (LO)');
   await gp.evaluate(() => HL.app.go('settings')); await wait(gp, 200);
   ok(await gp.evaluate(() => /Климат с CAN-декодера/.test(document.querySelector('#scr-settings').textContent)), 'В настройках есть строка «Климат с CAN»');
+
+  console.log('\n[17] Верхняя строка как у Teyes: домой, громкость, сеть, ночь');
+  ok(await gp.evaluate(() => ['home', 'vol', 'back'].every(k => !!document.querySelector('#topbar [data-sb2=' + k + ']'))), 'Сверху: «Домой», громкость, «Назад»');
+  await gp.click('#topbar [data-sb2=home]'); await wait(gp, 150);
+  ok(await gp.evaluate(() => HL.app.current === 'dashboard'), '«Домой» ведёт на главный экран');
+  await gp.click('#topbar [data-sb2=vol]'); await wait(gp, 300);
+  ok(await gp.evaluate(() => document.querySelector('.vol-pop').classList.contains('open') && document.querySelector('[data-vp=val]').textContent === '12'), 'Громкость: шкала с текущим значением магнитолы');
+  await gp.evaluate(() => { const r = document.querySelector('[data-vp=range]'); r.value = 20; r.dispatchEvent(new Event('input', { bubbles: true })); }); await wait(gp, 100);
+  ok(await gp.evaluate(() => window.__vol === 20 && document.querySelector('[data-vol]').textContent === '20'), 'Ползунок меняет громкость магнитолы');
+  await gp.click('[data-vp=mute]'); await wait(gp, 100);
+  ok(await gp.evaluate(() => window.__vol === 0), 'Кнопка «Без звука»');
+  await gp.evaluate(() => HL.app.onVolume({ cur: 7, max: 30 })); await wait(gp, 100);
+  ok(await gp.evaluate(() => document.querySelector('[data-vp=val]').textContent === '7'), 'Громкость с руля отображается');
+  ok(await gp.evaluate(() => !document.querySelector('[data-st=net]').classList.contains('hidden')), 'Значок сети в верхней строке');
+  const op = () => gp.evaluate(() => +document.querySelector('#night').style.opacity);
+  const dayOp = await op();
+  ok(await gp.evaluate(() => document.querySelector('[data-st=night]').classList.contains('hidden')), 'Днём значка ночи нет');
+  await gp.evaluate(() => { window.__night = true; HL.modules.statusbar.refresh(); }); await wait(gp, 100);
+  const nightOp = await op();
+  ok(nightOp > dayOp + 0.2 && await gp.evaluate(() => !document.querySelector('[data-st=night]').classList.contains('hidden')), 'Включили фары (ночной режим) — интерфейс темнее', { dayOp, nightOp });
+  await gp.evaluate(() => HL.store.set('autoNight', false)); await wait(gp, 50);
+  ok(Math.abs(await op() - dayOp) < 0.01, 'Без «следовать за фарами» яркость не меняется');
+  await gp.evaluate(() => { HL.store.set('autoNight', true); window.__night = false; HL.modules.statusbar.refresh(); }); await wait(gp, 50);
+  ok(Math.abs(await op() - dayOp) < 0.01, 'Выключили фары — обычная яркость');
+  await gp.evaluate(() => { window.__launched = []; HL.store.set('phonePackage', ''); }); await gp.click('#sysbar [data-launch=phone]'); await wait(gp, 300);
+  ok(await gp.evaluate(() => HL.modules.launcher.pick === 'phone'), 'Телефон не выбран — открывается выбор приложения');
+  await gp.evaluate(() => HL.modules.launcher.close());
   await gctx.close();
   // в браузере без моста GPS недоступен — остаётся DEMO
   ok(await page.evaluate(() => HL.gps.status === 'unavailable' && !HL.gps.active()), 'В браузере скорость — DEMO');

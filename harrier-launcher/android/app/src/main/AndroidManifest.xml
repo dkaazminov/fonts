@@ -8,6 +8,8 @@
 
     <!-- GPS-приёмник самой магнитолы: скорость на главном экране (только чтение). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Значок Wi-Fi/4G в верхней строке. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />

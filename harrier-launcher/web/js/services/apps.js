@@ -13,6 +13,15 @@
   var NOT_APP = /av[-_ ]?in|avin|aux|radio|bluetooth|\.bt\b|dvr|camera|settings/i;
   var MUSIC_HINT = /music|zvooq|spotify|player|radio|audio|vkontakte|deezer/i;
 
+  /** Кнопки быстрого запуска: какое приложение открывать и где хранится выбор. */
+  var KINDS = {
+    navigation: { key: 'navPackage', name: 'Навигация', gen: 'навигации', icon: 'nav', hint: NAV_HINT, strict: true },
+    music: { key: 'musicPackage', name: 'Музыка', gen: 'музыки', icon: 'music', hint: MUSIC_HINT, strict: true },
+    phone: { key: 'phonePackage', name: 'Телефон', gen: 'телефона', icon: 'phone', hint: /bt|bluetooth|phone|dial|call|contact|телефон/i },
+    radio: { key: 'radioPackage', name: 'Радио', gen: 'радио', icon: 'radio', hint: /radio|\bfm\b|tuner|радио/i },
+    video: { key: 'videoPackage', name: 'Видео', gen: 'видео', icon: 'video', hint: /video|movie|vlc|mxtech|kinopoisk|ivi|okko|youtube|видео/i }
+  };
+
   function Apps() {
     HL.Emitter.call(this);
     this.list = [];
@@ -86,11 +95,12 @@
 
   /** Подсказка для выбора приложения музыки/навигации: подходящие — первыми. */
   Apps.prototype.suggest = function (kind) {
-    var re = kind === 'music' ? MUSIC_HINT : NAV_HINT;
+    var k = KINDS[kind] || KINDS.navigation, re = k.hint;
     var l = this.all().slice();
-    var hit = function (a) { return re.test(a.pkg + ' ' + a.label) && !NOT_APP.test(a.pkg + ' ' + a.label); };
+    var hit = function (a) { var t = a.pkg + ' ' + a.label; return re.test(t) && !(k.strict && NOT_APP.test(t)); };
     return l.filter(hit).concat(l.filter(function (a) { return !hit(a); }));
   };
 
   HL.apps = new Apps();
+  HL.apps.KINDS = KINDS;
 })(window.HL = window.HL || {});

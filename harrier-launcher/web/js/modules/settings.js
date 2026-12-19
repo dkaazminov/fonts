@@ -43,6 +43,7 @@
       U.on(el, '[data-do]', function (e, b) { self.action(b.getAttribute('data-do'), b); });
       el.addEventListener('input', function (e) {
         if (e.target.name === 'brightness') { HL.ui.paintRange(e.target); HL.store.set('brightness', +e.target.value); }
+        if (e.target.name === 'nightBrightness') { HL.ui.paintRange(e.target); HL.store.set('nightBrightness', +e.target.value); U.setText(U.$('[data-nb]', el), e.target.value + '%'); }
         if (e.target.name === 'soundVolume') { HL.ui.paintRange(e.target); HL.store.set('soundVolume', +e.target.value); U.setText(U.$('[data-vol]', el), e.target.value + '%'); HL.sound.play('tick'); }
       });
       el.addEventListener('change', function (e) {
@@ -52,6 +53,7 @@
       HL.store.on('reset', function () { self.render(); });
       HL.app.gps.on('status', function () { if (HL.app.current === 'settings') self.render(); });
       HL.bus.on('update-status', function () { if (HL.app.current === 'settings') self.render(); });
+      HL.bus.on('night', function () { if (HL.app.current === 'settings') self.render(); });
     },
     show: function () { this.render(); },
     render: function () {
@@ -93,6 +95,8 @@
             return '<button class="swatch' + (s.accent === a[0] ? ' on' : '') + '" data-accent="' + a[0] + '" style="background:' + a[1] + '" aria-label="' + a[0] + '"></button>';
           }).join('') + '</div></div>' +
           '<div class="srow"><span class="sl">Яркость интерфейса<small>' + s.brightness + '%</small></span><input type="range" name="brightness" min="30" max="100" value="' + s.brightness + '" style="width:12rem"></div>' +
+          (live ? '<div class="srow"><span class="sl">Ночью — при включённых фарах<small>' + (HL.app.night ? 'Сейчас ночь · ' : '') + 'Сигнал фар приходит с CAN-декодера в прошивку</small></span>' + HL.ui.switchHtml('autoNight', s.autoNight) + '</div>' +
+            '<div class="srow' + (s.autoNight ? '' : ' dim') + '"><span class="sl">Яркость ночью<small data-nb>' + s.nightBrightness + '%</small></span><input type="range" name="nightBrightness" min="30" max="100" value="' + s.nightBrightness + '" style="width:12rem"' + (s.autoNight ? '' : ' disabled') + '></div>' : '') +
           '<div class="srow"><span class="sl">Упрощённая анимация<small>Для слабых процессоров</small></span>' + HL.ui.switchHtml('reduceMotion', s.reduceMotion) + '</div>' +
         '</div>' +
         '<div class="card"><div class="panel-h">Звук</div>' +
@@ -112,6 +116,7 @@
         '</div>' +
         (HL.apps.available() ?
         '<div class="card"><div class="panel-h">Приложения</div>' + appRow('music', 'musicPackage', 'Музыка') + appRow('navigation', 'navPackage', 'Навигация') +
+          appRow('phone', 'phonePackage', 'Телефон') + appRow('radio', 'radioPackage', 'Радио') + appRow('video', 'videoPackage', 'Видео') +
           '<div class="srow"><span class="sl">Избранное на главном экране<small>Удерживайте приложение в меню, чтобы закрепить или открепить</small></span></div>' +
         '</div>' :
         '<div class="card"><div class="panel-h">Приложения (APK)</div>' +

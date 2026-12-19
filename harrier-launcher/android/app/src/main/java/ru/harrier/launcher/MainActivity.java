@@ -53,6 +53,22 @@ public class MainActivity extends Activity {
     private WebUpdater updater;
     private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
     private long lastCheckAt;
+    private BroadcastReceiver volReceiver;
+    private android.database.ContentObserver settingsObserver;
+    private Boolean lastNight;
+
+    private void pushNight() {
+        boolean n = CarState.night(this);
+        if (lastNight != null && lastNight == n) return;
+        lastNight = n;
+        if (web != null) web.evaluateJavascript("window.HL&&HL.app&&HL.app.onNight&&HL.app.onNight(" + n + ")", null);
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        pushNight();
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -95,6 +111,24 @@ public class MainActivity extends Activity {
         });
         gps = new GpsSpeed(this, web);
         // климат с CAN-декодера (только чтение) → в веб-часть
+        // громкость кнопками руля/ручкой и смена ночного режима (фары) — сразу в верхнюю строку
+        volReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context c, Intent i) {
+                web.evaluateJavascript("window.HL&&HL.app&&HL.app.onVolume&&HL.app.onVolume(" + CarState.volume(MainActivity.this) + ")", null);
+            }
+        };
+        IntentFilter vf = new IntentFilter("android.media.VOLUME_CHANGED_ACTION");
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(volReceiver, vf, Context.RECEIVER_EXPORTED);
+        else registerReceiver(volReceiver, vf);
+        settingsObserver = new android.database.ContentObserver(handler) {
+            @Override
+            public void onChange(boolean selfChange) { pushNight(); }
+        };
+        try {
+            getContentResolver().registerContentObserver(android.provider.Settings.System.CONTENT_URI, true, settingsObserver);
+            getContentResolver().registerContentObserver(android.provider.Settings.Global.CONTENT_URI, true, settingsObserver);
+        } catch (Exception ignored) { }
         ClimateReader.setListener(json -> web.post(() -> web.evaluateJavascript(
                 "window.HL&&HL.app&&HL.app.onClimate&&HL.app.onClimate(" + json + ")", null)));
         web.addJavascriptInterface(new Bridge(), "AndroidBridge");
@@ -187,6 +221,8 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         if (gps != null) gps.pause();
         ClimateReader.setListener(null);
+        if (volReceiver != null) try { unregisterReceiver(volReceiver); } catch (Exception ignored) { }
+        if (settingsObserver != null) try { getContentResolver().unregisterContentObserver(settingsObserver); } catch (Exception ignored) { }
         if (pkgReceiver != null) try { unregisterReceiver(pkgReceiver); } catch (Exception ignored) { }
         if (web != null) web.destroy();
         super.onDestroy();
@@ -318,6 +354,19 @@ public class MainActivity extends Activity {
                 return false;
             }
         }
+
+        /** Верхняя строка: громкость медиа магнитолы, интернет, ночной режим (фары). */
+        @JavascriptInterface
+        public String getVolume() { return CarState.volume(MainActivity.this); }
+
+        @JavascriptInterface
+        public void setVolume(int v) { CarState.setVolume(MainActivity.this, v); }
+
+        @JavascriptInterface
+        public String getNet() { return CarState.net(MainActivity.this); }
+
+        @JavascriptInterface
+        public boolean isNight() { return CarState.night(MainActivity.this); }
 
         @JavascriptInterface
         public void keepScreenOn(final boolean on) {

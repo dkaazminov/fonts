@@ -7,10 +7,10 @@
   var island = {
     init: function (root) {
       this.el = U.html('<div class="cl-island" role="status" aria-live="polite">' +
-        '<span class="ci-t" data-z="L">--</span>' +
+        U.icon('fan') + '<span class="ci-t" data-z="L">--</span>' +
         '<span class="ci-mid"><span class="ci-chip" data-k="auto">AUTO</span><span class="ci-chip" data-k="ac">A/C</span>' +
         '<span class="ci-fan" data-k="fan">' + U.icon('fan') + '<b></b></span></span>' +
-        '<span class="ci-t" data-z="R">--</span></div>');
+        '</div>');
       root.appendChild(this.el);
       this.el.addEventListener('click', function () { island.hide(); HL.app.go('climate'); });
       this.prev = null;
@@ -21,14 +21,13 @@
     },
     show: function (s) {
       if (!this.el || !s.ok) return;
-      var key = [s.tempL, s.tempR, s.auto, s.ac, s.dual, s.fan].join('|');
+      var key = [s.tempL, s.auto, s.ac, s.fan].join('|');
       var first = this.prev === null;
       if (key === this.prev) return;
       this.prev = key;
       if (first || HL.app.current === 'climate') return;   // первое чтение не показываем
       var el = this.el;
       U.setText(U.$('[data-z=L]', el), this.fmt(s.tempL));
-      U.setText(U.$('[data-z=R]', el), this.fmt(s.tempR));
       ['auto', 'ac'].forEach(function (k) {
         var c = U.$('[data-k=' + k + ']', el);
         c.classList.toggle('on', s[k] === true);

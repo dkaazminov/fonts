@@ -75,6 +75,7 @@ final class HeadUnitInfo {
             o.put("canProps", props);
             // климат с CAN: включено ли чтение и последний снимок штатной панели
             o.put("climateAccess", ClimateReader.enabled(ctx) ? (ClimateReader.running() ? "on" : "starting") : "off");
+            o.put("nightState", CarState.report(ctx));
             String dump = ClimateReader.dump();
             o.put("climatePanel", dump == null ? JSONObject.NULL : new JSONObject(dump));
         } catch (Exception e) {
