@@ -1,14 +1,15 @@
 {
- "id": "b2c98a5690ca",
+ "id": "5f19e69cccae",
  "apk": {
   "versionCode": 7,
   "versionName": "0.7.0",
   "file": "dist/HarrierLauncher.apk"
  },
  "files": {
-  "assets/img/CREDITS.md": "28316b8b0c15c784246904d038d4593248b5cc9968339c74282556ceee910aab",
+  "assets/img/CREDITS.md": "16e75c76b87dcd97172edc1406fb9c3e21b8e2138a14cfacfee85daa3b819f53",
   "assets/img/harrier-1999.webp": "df05f57242421024b46368388d71c5e9dadc3c7a9d8231173b7baae1e9dbab1f",
-  "css/app.css": "aabbdc787f86995961dc923544cc9913e05067abea449cf099b8263e14523393",
+  "assets/img/harrier-scene.webp": "05879cc1b3d59aebcefece28fab506ab1a61d4c0e0f944be713946829d9588a7",
+  "css/app.css": "eff70962b79614b3597ab95e45e3f7e0c267dd1267553086381c84794cc0b49d",
   "index.html": "55f303980aea24bf01f51f4033f34e269c2bde90c82660adb16b400bca0c949e",
   "js/adapters/camera-adapter.js": "62430e7bc412c84310062f83721f103405a43a89055fdb3bfb45928f1e98fe42",
   "js/adapters/can-adapter.js": "6ffc193350327615aa2eadcd421b5224b9fcdcb0c467de641072c969ab4ec885",
@@ -29,7 +30,7 @@
   "js/core/util.js": "43133aff6cb3cea9d8de2e7574e0fb1a5593b08fb82631d88a42df3c0c1f1ecf",
   "js/modules/climate-island.js": "cae60b8395cf6c5fd9d7597d67178753293e85bab779640ffa0a6af0f382ed5a",
   "js/modules/climate.js": "cda86da19df35622c4f6a49bb8615d65ed18338889690b8f03180a4582d72c28",
-  "js/modules/dashboard.js": "7ee76a3a048f09ca0994ad65ff83a2b1e32d32216b4e014887c7635abd91eadc",
+  "js/modules/dashboard.js": "311a44f66b7380f329432337b4468c720544029b493e6d83096c4bcf9385aea0",
   "js/modules/demo-panel.js": "64b128ebd5d56e36b80c117ee7eb2470f5aa66bfb3a88cf68fb83cb4f8d9e720",
   "js/modules/diagnostics.js": "fd11625dc743cd4bac18d3d597eed7e7065b7b563301f338f1a043b85502cba1",
   "js/modules/dvr.js": "b1be0a8803976010c01fa29b9a8d93f2f545752f9ef0111f4b2201e7f04c2584",

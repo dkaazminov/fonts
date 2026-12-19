@@ -626,3 +626,27 @@ body.live .tb-center .tb-date { font-size: .58rem; letter-spacing: .18em; text-t
 .tb-greet { display: flex; flex-direction: column; line-height: 1.15; margin-left: .2rem; min-width: 0; }
 .tb-greet b { font-weight: 500; font-size: 1rem; white-space: nowrap; }
 .tb-greet small { color: var(--text2); font-size: .66rem; white-space: nowrap; }
+/* студийная сцена-картинка (Harrier на подиуме со светящимся кольцом) */
+.st-scene { display: none; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+  background: #000 url("../assets/img/harrier-scene.webp") no-repeat 50% 52% / cover; }
+.stage.scene .st-scene { display: block; }
+.stage.scene .st-glow, .stage.scene .st-ring, .stage.scene .st-floor, .stage.scene .hero-car,
+.stage.scene .st-refl, .stage.scene .st-fade { display: none; }
+/* затемнение снизу под карточками и слева под скоростью — текст читается на любом фоне */
+.stage.scene::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 38%;
+  background: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, .75)); }
+/* избранное — справа сверху, на пустом фоне сцены, чтобы не закрывать машину */
+.side.sh-cards { top: .8rem; grid-template-rows: auto minmax(0, 1fr) 4.6rem; pointer-events: none; }
+.side.sh-cards > * { pointer-events: auto; }
+.sh-cards .w-favs { grid-column: 3 / span 2; grid-row: 1; justify-self: end; align-self: start; }
+.sh-cards [data-w=music], .sh-cards [data-w=nav], .sh-cards [data-w=phone], .sh-cards [data-w=climcard] { grid-row: 3; }
+.sh-cards .favs .app { width: 4.2rem; height: 3.9rem; }
+.side.sh-cards { top: .45rem; }
+.sh-cards .w-favs { padding: .4rem .45rem; }
+.sh-cards .favs { gap: .35rem; }
+.sh-cards .favs .app { width: 4rem; height: 3.6rem; }
+.sh-cards .favs .app .app-ico { width: 2.2rem; height: 2.2rem; }
+.sh-cards .favs .app:nth-child(n+5) { display: none; }
+.sh-cards .favs .app { width: 3.6rem; height: 3.4rem; }
+.sh-cards .favs .app .app-ico { width: 2.4rem; height: 2.4rem; }
+.sh-cards .favs .app-l { display: none; }

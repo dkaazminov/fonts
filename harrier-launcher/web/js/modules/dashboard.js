@@ -172,7 +172,7 @@
       el.innerHTML = HL.LIVE ?
         // APK: сцена с подсветкой, машина с отражением на полу, скорость слева сверху
         '<div class="home show">' +
-          '<div class="stage"><div class="st-glow"></div><div class="st-ring"></div><div class="st-floor"></div>' +
+          '<div class="stage"><div class="st-scene"></div><div class="st-glow"></div><div class="st-ring"></div><div class="st-floor"></div>' +
             '<div class="hero-car" role="img" aria-label="Toyota Harrier 1999"></div>' +
             '<div class="st-refl hero-car-refl"></div><div class="st-fade"></div></div>' +
           '<div class="hero-speed"><span class="v" data-h="speed">0</span><span class="u">км/ч</span>' +
@@ -225,6 +225,9 @@
       var custom = HL.store.get('carImage');
       var car = U.$('.hero-car', this.el);
       car.style.backgroundImage = 'url("' + (custom || HL.CAR_IMAGE) + '")';
+      // APK: штатная картинка — готовая студийная сцена целиком; своё фото — на нарисованной сцене
+      var stage = U.$('.stage', this.el);
+      if (stage) stage.classList.toggle('scene', !custom);
       var refl = U.$('.hero-car-refl', this.el);
       if (refl) { refl.style.backgroundImage = car.style.backgroundImage; refl.classList.toggle('hidden', !!custom); }
       // своё фото (с фоном) мягко растворяем по краям; штатное изображение уже без фона
