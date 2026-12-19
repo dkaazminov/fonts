@@ -102,8 +102,90 @@
     });
   }
 
+  /* ---------- рабочий режим (APK): климат с CAN-декодера, только чтение ---------- */
+  var live = {
+    init: function (el) {
+      var self = this, c = HL.app.climate;
+      this.el = el; this.c = c;
+      el.innerHTML =
+        '<div class="clr">' +
+          '<div class="clr-main">' +
+            '<div class="clr-zone"><span class="clr-lbl">Слева</span><span class="clr-t" data-t="L">--</span></div>' +
+            '<div class="cv clr-cv" data-c="visual"><div class="cv-svg"></div><div class="clr-glow"></div></div>' +
+            '<div class="clr-zone"><span class="clr-lbl">Справа</span><span class="clr-t" data-t="R">--</span></div>' +
+          '</div>' +
+          '<div class="clr-chips">' +
+            '<span class="clr-chip" data-k="auto"><b>AUTO</b></span>' +
+            '<span class="clr-chip" data-k="ac">' + U.icon('snow') + 'A/C</span>' +
+            '<span class="clr-chip" data-k="dual"><b>DUAL</b></span>' +
+            '<span class="clr-chip" data-k="fan">' + U.icon('fan') + '<span data-c="fan">—</span></span>' +
+          '</div>' +
+          '<div class="clr-note" data-c="note"></div>' +
+          '<div class="clr-setup" data-c="setup"></div>' +
+        '</div>';
+      U.$('.cv-svg', el).innerHTML = cabinSvg(HL.store.get('steering') !== 'left');
+      U.on(el, '[data-do]', function (e, b) {
+        var a = b.getAttribute('data-do');
+        if (a === 'access') { if (!c.openAccess()) HL.ui.toast('Не удалось открыть настройки. Откройте вручную: Настройки → Спец. возможности.', 'error'); }
+        else if (a === 'update') HL.app.go('settings');
+      });
+      c.on('state', function (s) { self.render(s); });
+      c.on('access', function () { self.render(c.getState()); });
+      setInterval(function () { if (HL.app.current === 'climate') self.renderNote(c.getState()); }, 5000);
+      this.render(c.getState());
+    },
+    show: function () { this.c.refresh(); },
+    render: function (s) {
+      var el = this.el, c = this.c;
+      ['L', 'R'].forEach(function (z) {
+        var v = s['temp' + z], t = HL.ClimateAdapter.formatTemp(v), n = U.$('[data-t=' + z + ']', el);
+        var html = t + (t === 'LO' || t === 'HI' || t === '--' ? '' : '<small>°C</small>');
+        if (n.__h !== html) { n.innerHTML = html; n.__h = html; }
+      });
+      ['auto', 'ac', 'dual'].forEach(function (k) {
+        var chip = U.$('[data-k=' + k + ']', el);
+        chip.classList.toggle('on', s[k] === true);
+        chip.classList.toggle('unknown', s[k] === null || s[k] === undefined);
+      });
+      var fan = U.$('[data-k=fan]', el);
+      fan.classList.toggle('unknown', s.fan === null);
+      fan.classList.toggle('on', s.fan > 0);
+      U.setText(U.$('[data-c=fan]', el), s.fan === null ? 'Вентилятор' : 'Вентилятор ' + s.fan);
+      // цвет подсветки салона по температуре (холодно — голубой, тепло — оранжевый)
+      var t = s.temp, vis = U.$('[data-c=visual]', el);
+      vis.style.setProperty('--clglow', t === null ? 'transparent' : (t > 24 ? 'rgba(255,138,61,.28)' : (t >= 21 ? 'rgba(159,216,255,.22)' : 'rgba(79,184,255,.3)')));
+      U.$('.clr', el).classList.toggle('nodata', !s.ok);
+      this.renderNote(s);
+      this.renderSetup(s, c.access);
+    },
+    renderNote: function (s) {
+      var ago = s.updated ? Math.round((Date.now() - s.updated) / 1000) : null;
+      U.setText(U.$('[data-c=note]', this.el), s.ok
+        ? 'CAN-декодер · только чтение · управление — ручками на панели · ' + (ago < 5 ? 'обновлено сейчас' : 'обновлено ' + U.fmtAgo(ago))
+        : '');
+    },
+    renderSetup: function (s, access) {
+      var box = U.$('[data-c=setup]', this.el), html = '';
+      if (access === 'unsupported') {
+        html = '<h3>Нужна новая версия приложения</h3><p>Чтение климата с CAN появилось в версии 0.6.0. Установите её: Настройки → Обновления → «Установить».</p>' +
+          '<button class="btn primary" data-do="update">Открыть обновления</button>';
+      } else if (access === 'off') {
+        html = '<h3>Включите климат с CAN</h3>' +
+          '<ol><li>Нажмите «Открыть настройки».</li><li>Найдите <b>Harrier: климат с CAN</b> (иногда в разделе «Скачанные приложения» или «Службы»).</li><li>Включите и подтвердите.</li></ol>' +
+          '<p class="muted">Только чтение: лаунчер видит цифры на штатной панели климата и ничего не нажимает.</p>' +
+          '<button class="btn primary" data-do="access">Открыть настройки</button>';
+      } else if (!s.ok) {
+        html = '<h3>Покрутите ручку температуры</h3><p>Появится штатная панель климата, и значения перейдут сюда. ' +
+          'В настройках Canbus магнитолы всплывающее окно климата должно быть включено.</p>';
+      }
+      box.innerHTML = html;
+      box.classList.toggle('open', !!html);
+    }
+  };
+
   var mod = {
     init: function (el) {
+      if (HL.LIVE) { this.live = true; live.init(el); return; }
       CA = HL.ClimateAdapter;
       var self = this, c = HL.app.climate;
       this.el = el;
@@ -167,6 +249,7 @@
       HL.store.on('change:steering', function () { self.drawVisual(); self.render(c.getState()); });
       this.render(c.getState());
     },
+    show: function () { if (this.live) live.show(); },
     drawVisual: function () { U.$('.cv-svg', this.el).innerHTML = cabinSvg(HL.store.get('steering') !== 'left'); },
     render: function (s) {
       var el = this.el;

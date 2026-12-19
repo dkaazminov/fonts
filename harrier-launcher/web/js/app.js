@@ -2,7 +2,7 @@
 (function (HL) {
   'use strict';
   var U = HL.util;
-  HL.VERSION = '0.5.0';
+  HL.VERSION = '0.6.0';
   var SCREENS = ['dashboard', 'climate', 'dvr', 'monitor', 'diagnostics', 'settings'];
   var TITLES = { dashboard: '', climate: 'КЛИМАТ', dvr: 'ВИДЕОРЕГИСТРАТОР', monitor: 'ДАТЧИКИ', diagnostics: 'ДИАГНОСТИКА', settings: 'НАСТРОЙКИ' };
 
@@ -20,7 +20,8 @@
       var demoObd = new HL.DemoOBDAdapter(), elm = new HL.ELM327Adapter(null);
       this.obdAdapters = live ? [elm, new HL.ToyotaTDIAdapter()] : [demoObd, elm, new HL.ToyotaTDIAdapter()];
       this.can = new HL.UnverifiedCANAdapter();
-      this.climate = new HL.DemoClimateAdapter();
+      // APK: климат с CAN-декодера (только чтение); браузер: виртуальный климат DEMO
+      this.climate = live ? new HL.CanClimateAdapter() : new HL.DemoClimateAdapter();
       this.cameras = new HL.CameraHub();
       this.cameras.register(new HL.DemoCameraAdapter());
       this.cameras.register(new HL.UvcCameraAdapter());
@@ -48,6 +49,7 @@
       M.settings.init(U.$('#scr-settings'));
       M.dashboard.init(U.$('#scr-dashboard'));
       M.demoPanel.init(U.$('#demoPanel'));
+      if (live) M.climateIsland.init(U.$('#app'));
 
       this.bindNav();
       this.bindIndicators();
@@ -65,6 +67,13 @@
       });
 
       this.gps.start();
+      if (live) {
+        var cl = this.climate;
+        cl.refresh();
+        setInterval(function () { if (!document.hidden) cl.refresh(); }, 3000);
+        document.addEventListener('visibilitychange', function () { if (!document.hidden) cl.refresh(); });
+        cl.on('state', function (s) { HL.modules.climateIsland.show(s); });
+      }
 
       this.tickClock(); setInterval(this.tickClock, 1000);
       this.go(this.screenFromHash() || 'dashboard', true);
@@ -181,6 +190,8 @@
       app._reloadPending = false;
       setTimeout(function () { location.reload(); }, 1500);
     },
+    /** Android-служба ClimateReader: новые значения со штатной панели климата. */
+    onClimate: function (d) { if (app.climate && app.climate.feed) app.climate.feed(d); },
     checkUpdates: function () {
       if (!window.AndroidBridge || !window.AndroidBridge.checkUpdates) return;
       app._manualCheck = true; window.AndroidBridge.checkUpdates();

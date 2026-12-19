@@ -1,6 +1,16 @@
 /* Настройки лаунчера. */
 (function (HL) {
   'use strict';
+  /** Строка «Климат с CAN» (APK): включено ли чтение штатной панели климата. */
+  function climRow() {
+    var c = HL.app.climate, a = c && c.access, st = c ? c.getState() : {};
+    var txt = a === 'unsupported' ? 'Нужна версия приложения 0.6.0 — см. «Обновления»'
+      : a === 'off' ? 'Выключено — включите в «Спец. возможностях»'
+      : st.ok ? 'Работает · только чтение' : 'Включено · ждём штатную панель климата';
+    return '<div class="srow"><span class="sl">Климат с CAN-декодера<small data-clim>' + HL.util.esc(txt) + '</small></span>' +
+      (a === 'off' ? '<button class="btn sm primary" data-do="climAccess">Включить</button>' : '') +
+      '<button class="btn sm" data-go="climate">Открыть</button></div>';
+  }
   var U = HL.util;
   var ACCENTS = [['ice', '#4cc9f0'], ['teal', '#2fd6b5'], ['amber', '#ffb547'], ['red', '#ff5d6c'], ['white', '#dfe8f1']];
 
@@ -16,6 +26,9 @@
       var self = this;
       this.el = el;
       this.render();
+      if (HL.LIVE && HL.app.climate.readOnly) {
+        HL.app.climate.on('access', function () { if (HL.app.current === 'settings') self.render(); });
+      }
       U.on(el, '[data-sw]', function (e, b) {
         var k = b.getAttribute('data-sw');
         HL.store.set(k, !HL.store.get(k)); self.render();
@@ -90,6 +103,7 @@
         '<div class="card"><div class="panel-h">Автомобиль</div>' +
           '<div class="srow"><span class="sl">Двигатель<small>' + (live ? 'Подпись на главном экране' : 'Шкала тахометра и DEMO-профиль') + '</small></span>' + seg('engine', [['1MZ-FE', '3.0 V6'], ['5S-FE', '2.2 I4']]) + '</div>' +
           '<div class="srow"><span class="sl">Скорость на главном экране<small>' + U.esc(HL.app.gps.available() ? HL.Gps.statusText(HL.app.gps.status) : 'DEMO — в APK берётся с GPS магнитолы') + '</small></span></div>' +
+          (live ? climRow() : '') +
           (live ? '' : '<div class="srow"><span class="sl">Расположение руля<small>Для схемы климата</small></span>' + seg('steering', [['right', 'Правый (JDM)'], ['left', 'Левый']]) + '</div>') +
           '<div class="srow"><span class="car-thumb" style="background-image:url(\'' + (s.carImage || 'assets/img/harrier-1999.webp') + '\')"></span>' +
             '<span class="sl">Фото автомобиля<small>' + (s.carImage ? 'Своё фото' : 'Toyota Harrier 1999') + '</small></span>' +
@@ -116,6 +130,7 @@
     action: function (a, b) {
       var self = this;
       if (a === 'checkUpd') HL.app.checkUpdates();
+      if (a === 'climAccess') HL.app.climate.openAccess();
       if (a === 'installUpd' && window.AndroidBridge.installUpdate) { window.AndroidBridge.installUpdate(); HL.ui.toast('Загрузка новой версии…', 'info'); }
       if (a === 'pick') HL.modules.launcher.openPicker(b.getAttribute('data-kind'), function () { self.render(); });
       if (a === 'demo') HL.modules.demoPanel.open();

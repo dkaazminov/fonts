@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Harrier Launcher</string>
+    <string name="climate_reader_label">Harrier: климат с CAN</string>
+    <string name="climate_reader_desc">Только чтение. Читает значения со штатной панели климата (CAN-декодер) и показывает их в лаунчере. Ничего не нажимает и не отправляет в автомобиль.</string>
 </resources>

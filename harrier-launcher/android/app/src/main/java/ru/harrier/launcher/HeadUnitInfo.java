@@ -60,6 +60,7 @@ final class HeadUnitInfo {
                     p.put("pkg", a.packageName);
                     p.put("label", String.valueOf(pm.getApplicationLabel(a)));
                     p.put("system", (a.flags & ApplicationInfo.FLAG_SYSTEM) != 0);
+                    p.put("components", components(pm, a.packageName));
                     can.put(p);
                 }
             }
@@ -72,10 +73,30 @@ final class HeadUnitInfo {
                 if (CAN_PROP.matcher(line).find() && !PRIVATE.matcher(line).find()) props.put(line);
             }
             o.put("canProps", props);
+            // климат с CAN: включено ли чтение и последний снимок штатной панели
+            o.put("climateAccess", ClimateReader.enabled(ctx) ? (ClimateReader.running() ? "on" : "starting") : "off");
+            String dump = ClimateReader.dump();
+            o.put("climatePanel", dump == null ? JSONObject.NULL : new JSONObject(dump));
         } catch (Exception e) {
             try { o.put("error", e.toString()); } catch (Exception ignored) { }
         }
         return o.toString();
+    }
+
+    /** Службы, провайдеры и приёмники CAN-приложения: по ним видно, как прошивка раздаёт данные. */
+    private static JSONArray components(PackageManager pm, String pkg) {
+        JSONArray out = new JSONArray();
+        try {
+            PackageInfo pi = pm.getPackageInfo(pkg, PackageManager.GET_SERVICES | PackageManager.GET_PROVIDERS
+                    | PackageManager.GET_RECEIVERS);
+            if (pi.services != null) for (android.content.pm.ServiceInfo x : pi.services)
+                if (x.exported) out.put("service " + x.name.replace(pkg, ""));
+            if (pi.providers != null) for (android.content.pm.ProviderInfo x : pi.providers)
+                out.put("provider " + x.authority + (x.exported ? "" : " (private)"));
+            if (pi.receivers != null) for (android.content.pm.ActivityInfo x : pi.receivers)
+                if (x.exported) out.put("receiver " + x.name.replace(pkg, ""));
+        } catch (Throwable ignored) { }
+        return out;
     }
 
     private static String webViewVersion(Context ctx) {

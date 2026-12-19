@@ -27,6 +27,12 @@
   U.fmtTimeSec = function (d) { return U.fmtTime(d) + ':' + U.pad(d.getSeconds()); };
   var MONTHS = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
   var DAYS = ['вс','пн','вт','ср','чт','пт','сб'];
+  /** «12 с назад», «3 мин назад», «2 ч назад». */
+  U.fmtAgo = function (sec) {
+    if (sec < 60) return sec + ' с назад';
+    if (sec < 3600) return Math.floor(sec / 60) + ' мин назад';
+    return Math.floor(sec / 3600) + ' ч назад';
+  };
   U.fmtDate = function (d) { return DAYS[d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS[d.getMonth()]; };
 
   U.$ = function (sel, root) { return (root || document).querySelector(sel); };

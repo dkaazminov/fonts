@@ -480,3 +480,45 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
   .mon-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #demoPanel { width: 88%; }
 }
+
+/* ---------- Климат с CAN-декодера (APK, только чтение) ---------- */
+body.live #sysbar.no-climate .sb-temp { display: none; }
+.clr { position: relative; height: 100%; display: grid; grid-template-rows: minmax(0, 1fr) auto auto; gap: .6rem; }
+.clr-main { display: grid; grid-template-columns: 10rem minmax(0, 1fr) 10rem; min-height: 0; align-items: center; }
+.clr-zone { display: flex; flex-direction: column; align-items: center; }
+.clr-lbl { color: var(--text2); font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; margin-bottom: .3rem; }
+.clr-t { font-size: 3.6rem; font-weight: 200; font-variant-numeric: tabular-nums; line-height: 1; }
+.clr-t small { font-size: 1rem; color: var(--text2); margin-left: .15rem; vertical-align: top; }
+.clr-cv { height: 100%; }
+.clr-glow { position: absolute; left: 15%; right: 15%; top: 20%; bottom: 10%; border-radius: 50%;
+  background: radial-gradient(closest-side, var(--clglow, transparent), transparent); transition: background .8s; pointer-events: none; }
+.clr-chips { display: flex; justify-content: center; gap: .5rem; flex-wrap: wrap; }
+.clr-chip { display: inline-flex; align-items: center; gap: .35rem; min-width: 5.4rem; justify-content: center; height: 2.6rem; padding: 0 1rem;
+  border-radius: 1.3rem; background: var(--s2); color: var(--text2); font-size: .82rem; transition: color .25s, background .25s; }
+.clr-chip svg { width: 1.1rem; height: 1.1rem; }
+.clr-chip b { font-weight: 600; letter-spacing: .05em; }
+.clr-chip.on { color: var(--accent); background: rgba(var(--accent-rgb), .14); }
+.clr-chip.unknown { display: none; }
+.clr-note { text-align: center; color: var(--text3); font-size: .64rem; min-height: .9rem; }
+.clr.nodata .clr-t { color: var(--text3); }
+.clr-setup { display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 28rem; max-width: 92%;
+  padding: 1.2rem 1.4rem; border-radius: var(--r); background: var(--s2); box-shadow: 0 1rem 3rem rgba(0, 0, 0, .7); z-index: 2; }
+.clr-setup.open { display: block; }
+.clr-setup h3 { margin: 0 0 .5rem; font-size: 1.05rem; font-weight: 500; }
+.clr-setup p, .clr-setup ol { margin: 0 0 .7rem; color: var(--text2); font-size: .8rem; line-height: 1.45; }
+.clr-setup ol { padding-left: 1.2rem; }
+.clr-setup b { color: var(--text); font-weight: 500; }
+
+/* островок климата сверху по центру */
+.cl-island { position: absolute; left: 50%; top: .55rem; z-index: 65; display: flex; align-items: center; gap: 1rem;
+  height: 2.9rem; padding: 0 1.2rem; border-radius: 1.45rem; background: #15181d; border: 1px solid rgba(255, 255, 255, .07);
+  box-shadow: 0 .8rem 2.2rem rgba(0, 0, 0, .65); opacity: 0; transform: translate(-50%, -1rem) scale(.96);
+  transition: opacity .25s, transform .3s var(--ease); pointer-events: none; }
+.cl-island.open { opacity: 1; transform: translate(-50%, 0) scale(1); pointer-events: auto; }
+.ci-t { font-size: 1.45rem; font-weight: 300; font-variant-numeric: tabular-nums; min-width: 3.2rem; text-align: center; }
+.ci-mid { display: flex; align-items: center; gap: .4rem; }
+.ci-chip { font-size: .66rem; font-weight: 600; letter-spacing: .05em; padding: .25rem .5rem; border-radius: .6rem; color: var(--text3); background: var(--s3); }
+.ci-chip.on { color: var(--accent); background: rgba(var(--accent-rgb), .15); }
+.ci-fan { display: inline-flex; align-items: center; gap: .2rem; color: var(--text2); font-size: .8rem; }
+.ci-fan svg { width: 1rem; height: 1rem; }
+.ci-chip.hidden, .ci-fan.hidden { display: none; }

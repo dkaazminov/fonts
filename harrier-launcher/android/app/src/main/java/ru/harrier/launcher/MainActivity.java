@@ -94,6 +94,9 @@ public class MainActivity extends Activity {
             }
         });
         gps = new GpsSpeed(this, web);
+        // климат с CAN-декодера (только чтение) → в веб-часть
+        ClimateReader.setListener(json -> web.post(() -> web.evaluateJavascript(
+                "window.HL&&HL.app&&HL.app.onClimate&&HL.app.onClimate(" + json + ")", null)));
         web.addJavascriptInterface(new Bridge(), "AndroidBridge");
         setContentView(web);
         hideSystemUi();
@@ -183,6 +186,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (gps != null) gps.pause();
+        ClimateReader.setListener(null);
         if (pkgReceiver != null) try { unregisterReceiver(pkgReceiver); } catch (Exception ignored) { }
         if (web != null) web.destroy();
         super.onDestroy();
@@ -291,6 +295,29 @@ public class MainActivity extends Activity {
         /** Сведения о магнитоле для раздела «Диагностика → Магнитола» (только чтение). */
         @JavascriptInterface
         public String getHeadUnitInfo() { return HeadUnitInfo.collect(MainActivity.this); }
+
+        /** Климат с CAN-декодера: последнее прочитанное состояние (JSON) или пустая строка. */
+        @JavascriptInterface
+        public String getClimate() { String s = ClimateReader.state(); return s == null ? "" : s; }
+
+        /** Включено ли чтение климата («Спец. возможности» → Harrier: климат с CAN). */
+        @JavascriptInterface
+        public String climateAccess() {
+            boolean on = ClimateReader.enabled(MainActivity.this);
+            return on ? (ClimateReader.running() ? "on" : "starting") : "off";
+        }
+
+        /** Открыть системные «Спец. возможности», чтобы включить чтение климата. */
+        @JavascriptInterface
+        public boolean openClimateAccess() {
+            try {
+                startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
 
         @JavascriptInterface
         public void keepScreenOn(final boolean on) {

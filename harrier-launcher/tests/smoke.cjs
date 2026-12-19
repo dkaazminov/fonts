@@ -316,6 +316,8 @@ async function nav(page, s) {
       getUpdateStatus() { return JSON.stringify({ status: 'idle', webId: 'abc123', ota: false, lastCheck: 0, apkAvailable: 0 }); },
       checkUpdates() { window.__checks = (window.__checks || 0) + 1; }, installUpdate() { window.__install = true; },
       shareText(subj, text) { window.__shared = text; return true; },
+      climateAccess() { return window.__climAccess || 'off'; }, getClimate() { return window.__climJson || ''; },
+      openClimateAccess() { window.__openedAcc = (window.__openedAcc || 0) + 1; return true; },
       getHeadUnitInfo() { return JSON.stringify({ manufacturer: 'UNISOC', model: 'TEST-8141', release: '10', sdk: 29, display: 'test-fw',
         hardware: 'ums512', board: 'test', webview: 'com.android.webview 83.0',
         canPackages: [{ pkg: 'com.syu.canbus', label: 'Canbus', system: true }], canProps: ['[persist.sys.canbus]: [toyota]'] }); }
@@ -401,6 +403,45 @@ async function nav(page, s) {
   await gp.evaluate(() => { HL.app.go('diagnostics'); HL.modules.diagnostics.open('unit'); }); await wait(gp, 300);
 
   ok(/TEST-8141/.test(unitTxt) && /com\.syu\.canbus/.test(unitTxt) && /persist\.sys\.canbus/.test(unitTxt), 'Вкладка «Магнитола» показывает прошивку и CAN-приложения');
+
+  console.log('\n[16] Климат с CAN-декодера (только чтение)');
+  const clim = () => gp.evaluate(() => {
+    const el = document.querySelector('#scr-climate');
+    const setup = el.querySelector('[data-c=setup]');
+    return { L: el.querySelector('[data-t=L]').textContent, R: el.querySelector('[data-t=R]').textContent,
+      setupOpen: setup.classList.contains('open'), setup: setup.textContent,
+      auto: el.querySelector('[data-k=auto]').className, ac: el.querySelector('[data-k=ac]').className, dual: el.querySelector('[data-k=dual]').className,
+      sb: document.querySelector('[data-sbv=temp]').textContent, sbHidden: document.querySelector('#sysbar').classList.contains('no-climate'),
+      text: el.textContent };
+  });
+  ok(await gp.evaluate(() => HL.app.climate.readOnly === true && !document.querySelector('#sysbar [data-sb=climate]').closest('.live-hide')), 'В APK климат — с CAN, кнопка «Климат» на панели видна');
+  await gp.evaluate(() => HL.app.go('climate')); await wait(gp, 300);
+  let cs = await clim();
+  ok(cs.setupOpen && /Включите климат/.test(cs.setup) && cs.sbHidden, 'Чтение выключено — подсказка, как включить; температуры на панели нет', cs);
+  await gp.click('#scr-climate [data-do=access]'); await wait(gp, 100);
+  ok(await gp.evaluate(() => window.__openedAcc === 1), 'Кнопка открывает «Спец. возможности»');
+  await gp.evaluate(() => { window.__climAccess = 'on'; HL.app.climate.refresh(); }); await wait(gp, 100);
+  cs = await clim();
+  ok(cs.setupOpen && /Покрутите/.test(cs.setup), 'Включено, данных ещё нет — «покрутите ручку»', cs);
+  await gp.evaluate(() => HL.app.onClimate({ ok: true, ts: Date.now(), tempL: 22.5, tempR: 23, auto: true, ac: false, dual: null, fan: null })); await wait(gp, 100);
+  cs = await clim();
+  ok(!cs.setupOpen && /22,5/.test(cs.L) && /23,0/.test(cs.R), 'Температуры слева и справа с CAN', cs);
+  ok(/\bon\b/.test(cs.auto) && !/\bon\b/.test(cs.ac) && /unknown/.test(cs.dual), 'AUTO горит, A/C выключен, неизвестное состояние не выдумывается', cs);
+  ok(/22,5/.test(cs.sb) && !cs.sbHidden, 'Температура климата на нижней панели', cs);
+  ok(!/DEMO/.test(cs.text) && /только чтение/.test(cs.text), 'На экране климата нет DEMO, указано «только чтение»', cs.text);
+  const ro = await gp.evaluate(() => HL.app.climate.stepTemp(1).then(() => 'sent', e => e.message));
+  ok(/ручками/.test(ro), 'Команды климату не отправляются (только чтение)', ro);
+  ok(await gp.evaluate(() => !document.querySelector('#scr-climate [data-w], #scr-climate .tri, #scr-climate [data-mode]')), 'На экране климата нет кнопок управления');
+  await gp.evaluate(() => HL.app.go('dashboard')); await wait(gp, 100);
+  await gp.evaluate(() => HL.app.onClimate({ ok: true, ts: Date.now(), tempL: 24, tempR: 24, auto: true, ac: true, dual: null, fan: null })); await wait(gp, 400);
+  const isl = await gp.evaluate(() => { const e = document.querySelector('.cl-island'); return { open: e.classList.contains('open'), t: e.textContent }; });
+  ok(isl.open && /24,0°/.test(isl.t), 'Крутят ручку — сверху появляется плашка климата', isl);
+  await wait(gp, 3300);
+  ok(await gp.evaluate(() => !document.querySelector('.cl-island').classList.contains('open')), 'Плашка сама прячется через 3 секунды');
+  await gp.evaluate(() => { window.__climJson = JSON.stringify({ ok: true, ts: Date.now() + 1000, tempL: 17.5, tempR: 17.5, auto: false, ac: false }); HL.app.climate.refresh(); }); await wait(gp, 100);
+  ok(await gp.evaluate(() => /LO/.test(document.querySelector('[data-sbv=temp]').textContent)), 'Пропущенное событие подхватывается опросом (LO)');
+  await gp.evaluate(() => HL.app.go('settings')); await wait(gp, 200);
+  ok(await gp.evaluate(() => /Климат с CAN-декодера/.test(document.querySelector('#scr-settings').textContent)), 'В настройках есть строка «Климат с CAN»');
   await gctx.close();
   // в браузере без моста GPS недоступен — остаётся DEMO
   ok(await page.evaluate(() => HL.gps.status === 'unavailable' && !HL.gps.active()), 'В браузере скорость — DEMO');

@@ -17,10 +17,11 @@
         '<span class="sb-sep"></span>' +
         (HL.LIVE ? '<button class="sb-btn" data-launch="navigation" aria-label="Навигация">' + U.icon('nav') + '</button>' +
           '<button class="sb-btn" data-launch="music" aria-label="Музыка">' + U.icon('music') + '</button>' : '') +
-        '<div class="sb-temp' + lh + '"><button data-t="-1" aria-label="Холоднее">' + U.icon('left') + '</button>' +
+        // В APK температура климата приходит с CAN-декодера (только чтение): стрелок нет.
+        '<div class="sb-temp"><button class="' + lh + '" data-t="-1" aria-label="Холоднее">' + U.icon('left') + '</button>' +
           '<span class="num" data-sbv="temp">--</span>' +
-          '<button data-t="1" aria-label="Теплее">' + U.icon('right') + '</button></div>' +
-        '<button class="sb-btn' + lh + '" data-sb="climate" aria-label="Климат">' + U.icon('fan') + '</button>' +
+          '<button class="' + lh + '" data-t="1" aria-label="Теплее">' + U.icon('right') + '</button></div>' +
+        '<button class="sb-btn" data-sb="climate" aria-label="Климат">' + U.icon('fan') + '</button>' +
         '<button class="sb-btn' + lh + '" data-a="ac" aria-label="A/C">' + U.icon('snow') + '</button>' +
         '<button class="sb-btn' + lh + '" data-a="auto" aria-label="AUTO">' + U.icon('auto') + '</button>' +
         '<button class="sb-btn' + lh + '" data-a="frontDefrost" aria-label="Обдув лобового стекла">' + U.icon('defrost') + '</button>' +
@@ -49,9 +50,10 @@
     render: function (s) {
       var el = this.el, t = CA.formatTemp(s.temp);
       var v = U.$('[data-sbv=temp]', el);
-      var html = t + (t === 'LO' || t === 'HI' ? '' : '<small>°C</small>');
+      var html = t + (t === 'LO' || t === 'HI' || t === '--' ? '' : '<small>°C</small>');
       if (v.__h !== html) { v.innerHTML = html; v.__h = html; }
       el.classList.toggle('off', !s.power);
+      el.classList.toggle('no-climate', s.temp === null || s.temp === undefined);
       var on = { ac: s.power && s.ac, auto: s.power && s.auto, frontDefrost: s.power && s.mode === 'def', rearDefog: s.rearDefog, recirc: s.recirc };
       Object.keys(on).forEach(function (k) { U.toggleClass(U.$('[data-a=' + k + ']', el), 'on', on[k]); });
       U.toggleClass(U.$('[data-a=frontDefrost]', el), 'warm', on.frontDefrost);

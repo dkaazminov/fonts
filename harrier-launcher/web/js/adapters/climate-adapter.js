@@ -26,6 +26,7 @@
   ClimateAdapter.prototype.getInfo = function () { return { id: this.id, name: this.name, demo: false }; };
 
   ClimateAdapter.formatTemp = function (t) {
+    if (t === null || t === undefined) return '--';
     if (t <= T_MIN) return 'LO';
     if (t >= T_MAX) return 'HI';
     return t.toFixed(1).replace('.', ',');
@@ -147,7 +148,62 @@
     };
   });
 
+  /* ---------------- CAN-декодер через штатную панель (только чтение) ----------------
+   * Android-служба ClimateReader читает всплывающую панель климата прошивки
+   * (её рисует программа CAN-декодера) и передаёт сюда значения.
+   * Управлять климатом с экрана нельзя: декодер принимает команды только от ручек панели,
+   * а отправка команд в автомобиль заблокирована предохранителем. */
+  var READ_ONLY_MSG = 'Климат управляется ручками на панели. Лаунчер только показывает значения с CAN-декодера.';
+  function CanClimateAdapter() {
+    ClimateAdapter.call(this, 'can-climate', 'CAN-декодер (только чтение)');
+    this.readOnly = true;
+    this.access = 'unknown';   // off | starting | on | unsupported
+    this.s = { power: null, auto: null, ac: null, dual: null, recirc: null, rearDefog: false, rearDefogLeft: 0,
+               temp: null, tempL: null, tempR: null, fan: null, mode: null, cabin: null, updated: null, ok: false };
+  }
+  CanClimateAdapter.prototype = Object.create(ClimateAdapter.prototype);
+  CanClimateAdapter.prototype.constructor = CanClimateAdapter;
+  CanClimateAdapter.prototype.getState = function () { return Object.assign({}, this.s); };
+  CanClimateAdapter.prototype.getInfo = function () { return { id: this.id, name: this.name, demo: false, readOnly: true }; };
+  ['setTemp', 'stepTemp', 'setFan', 'stepFan', 'setMode', 'toggle'].forEach(function (n) {
+    CanClimateAdapter.prototype[n] = function () { return Promise.reject(new Error(READ_ONLY_MSG)); };
+  });
+  CanClimateAdapter.READ_ONLY_MSG = READ_ONLY_MSG;
+  /** Данные от ClimateReader: {ok, pkg, ts, tempL, tempR, auto, ac, dual, power, fan}. */
+  CanClimateAdapter.prototype.feed = function (d) {
+    if (!d || !d.ok) return;
+    var s = this.s, num = function (v) { return typeof v === 'number' && isFinite(v) ? v : null; };
+    var b = function (v) { return v === true ? true : (v === false ? false : null); };
+    s.ok = true;
+    s.tempL = num(d.tempL); s.tempR = num(d.tempR);
+    if (s.tempR === null) s.tempR = s.tempL;
+    s.temp = s.tempL;
+    s.auto = b(d.auto); s.ac = b(d.ac); s.dual = b(d.dual); s.fan = num(d.fan);
+    // «POWER/OFF» на панели прошивки: если есть температура — климат работает
+    s.power = s.temp !== null;
+    s.updated = d.ts || Date.now();
+    s.pkg = d.pkg || null;
+    this.emit('state', this.getState());
+  };
+  CanClimateAdapter.prototype.setAccess = function (a) {
+    if (a === this.access) return;
+    this.access = a;
+    this.emit('access', a);
+  };
+  /** Опрос моста: включено ли чтение и последнее состояние (на случай, если событие пропущено). */
+  CanClimateAdapter.prototype.refresh = function () {
+    var b = window.AndroidBridge;
+    if (!b || !b.climateAccess) { this.setAccess('unsupported'); return; }
+    try { this.setAccess(b.climateAccess()); } catch (e) { this.setAccess('unsupported'); return; }
+    try { var j = b.getClimate(); if (j) { var d = JSON.parse(j); if (!this.s.updated || d.ts > this.s.updated) this.feed(d); } } catch (e) {}
+  };
+  CanClimateAdapter.prototype.openAccess = function () {
+    var b = window.AndroidBridge;
+    return !!(b && b.openClimateAccess && b.openClimateAccess());
+  };
+
   HL.ClimateAdapter = ClimateAdapter;
+  HL.CanClimateAdapter = CanClimateAdapter;
   HL.DemoClimateAdapter = DemoClimateAdapter;
   HL.VehicleClimateAdapter = VehicleClimateAdapter;
 })(window.HL = window.HL || {});
