@@ -59,7 +59,7 @@
     videoPackage: '',          // видеоплеер
     outsideCache: null,        // последняя температура улицы {v, src, ts}
     carplayPackage: '',        // CarPlay / Android Auto (ZLink, AutoKit…)
-    nightBrightness: 55,       // яркость интерфейса при включённых фарах (ночной режим прошивки), %
+    nightBrightness: 100,      // доп. затемнение при фарах, %; 100 — нет (прошивка FYT сама убавляет подсветку)
     autoNight: true,           // следовать за фарами (ночной режим магнитолы)
     dvrSource: 'demo-front'
   };

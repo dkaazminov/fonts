@@ -47,6 +47,9 @@ final class SyuCan {
     private static final Map<String, String> raw = new TreeMap<>();
     private static final Map<Integer, int[]> can = new TreeMap<>();
     private static volatile Integer outRaw;
+    /** Журнал изменений «код: было → стало» — по нему видно, какая кнопка какой код меняет. */
+    private static final java.util.ArrayDeque<String> changes = new java.util.ArrayDeque<>();
+    private static final Map<String, Integer> changeCount = new java.util.HashMap<>();
 
     private final Context ctx;
     private final Listener listener;
@@ -111,7 +114,7 @@ final class SyuCan {
     void stop() {
         try {
             if (canModule != null) for (int c : codes()) unregister(canModule, canCb, c);
-            if (mainModule != null) unregister(mainModule, mainCb, U_TEMP_OUT);
+            if (mainModule != null) for (int c = 0; c <= 160; c++) unregister(mainModule, mainCb, c);
         } catch (Throwable ignored) { }
         if (bound) try { ctx.unbindService(conn); } catch (Throwable ignored) { }
         bound = false;
@@ -130,7 +133,7 @@ final class SyuCan {
             mainModule = getModule(toolkit, MODULE_MAIN);
             int ok = 0;
             if (canModule != null) for (int c : codes()) if (register(canModule, canCb, c)) ok++;
-            if (mainModule != null && register(mainModule, mainCb, U_TEMP_OUT)) ok++;
+            if (mainModule != null) for (int c = 0; c <= 160; c++) if (register(mainModule, mainCb, c)) ok++;
             status = canModule == null ? "модуль CANBUS (7) недоступен" : "подключено · подписок: " + ok;
         } catch (Throwable e) { status = "ошибка: " + e; }
     }
@@ -173,7 +176,16 @@ final class SyuCan {
     private void onUpdate(int module, int code, int[] ints, float[] flts, String[] strs) {
         String v = (ints == null ? "" : Arrays.toString(ints)) + (flts == null || flts.length == 0 ? "" : " f" + Arrays.toString(flts))
                 + (strs == null || strs.length == 0 ? "" : " s" + Arrays.toString(strs));
-        synchronized (raw) { raw.put((module == MODULE_MAIN ? "main." : "can.") + code, v); }
+        String key = (module == MODULE_MAIN ? "main." : "can.") + code;
+        synchronized (raw) {
+            String prev = raw.put(key, v);
+            Integer n = prev != null && !prev.equals(v) ? changeCount.merge(key, 1, Integer::sum) : null;
+            if (n != null && n <= 15) synchronized (changes) {   // >15 изменений — «шумный» код (часы и т. п.), не засоряет журнал
+                changes.addFirst(new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT).format(new java.util.Date())
+                        + "  " + key + ": " + prev + " → " + v);
+                while (changes.size() > 40) changes.removeLast();
+            }
+        }
         if (ints == null || ints.length == 0) return;
         if (module == MODULE_MAIN && code == U_TEMP_OUT) outRaw = ints[0];
         if (module == MODULE_CANBUS) synchronized (can) { can.put(code, ints.clone()); }
@@ -222,6 +234,7 @@ final class SyuCan {
         if (raw == null) return null;
         int v = raw;
         if (v == -2 || v == 0 || v == 254) return 17.5;     // LO
+        if (v == -3) return 32.0;                           // Harrier: −3 — штатная панель показывает «32.0» (максимум)
         if (v == -1 || v == 255) return 32.5;               // HI
         if (fahrenheit || (v >= 59 && v <= 90)) return Math.round((v - 32) * 5 / 9.0 * 2) / 2.0;
         if (v >= 15 && v <= 33) return (double) v;
@@ -235,9 +248,20 @@ final class SyuCan {
         JSONObject o = new JSONObject();
         try {
             o.put("status", status);
+            JSONArray ch = new JSONArray();
+            synchronized (changes) { for (String c : changes) ch.put(c); }
+            o.put("changes", ch);
+            // нулевые коды не показываем — их больше сотни, а смысл в ненулевых
             JSONArray a = new JSONArray();
-            synchronized (raw) { for (Map.Entry<String, String> e : raw.entrySet()) a.put(e.getKey() + " = " + e.getValue()); }
+            int zeros = 0;
+            synchronized (raw) {
+                for (Map.Entry<String, String> e : raw.entrySet()) {
+                    if (e.getValue().equals("[0]")) { zeros++; continue; }
+                    a.put(e.getKey() + " = " + e.getValue());
+                }
+            }
             o.put("codes", a);
+            o.put("zeros", zeros);
         } catch (Exception ignored) { }
         return o;
     }
