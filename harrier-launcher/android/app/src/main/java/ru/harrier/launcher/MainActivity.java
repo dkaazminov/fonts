@@ -1,0 +1,188 @@
+package ru.harrier.launcher;
+
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.content.ContentValues;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.view.View;
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+import androidx.webkit.WebViewAssetLoader;
+
+import org.json.JSONObject;
+
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+
+/**
+ * Оболочка WebView для веб-лаунчера.
+ *
+ * Страница грузится из assets через WebViewAssetLoader по адресу
+ * https://appassets.androidplatform.net/assets/web/index.html — это локальный
+ * виртуальный домен, сеть не используется (разрешения INTERNET у приложения нет).
+ *
+ * AndroidBridge намеренно НЕ даёт доступа к Bluetooth, USB, CAN или камерам:
+ * подключение реальных устройств автомобиля заблокировано до проверки совместимости.
+ */
+public class MainActivity extends Activity {
+
+    private static final String START_URL = "https://appassets.androidplatform.net/assets/web/index.html";
+
+    private WebView web;
+
+    @SuppressLint("SetJavaScriptEnabled")
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
+        final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
+                .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+                .build();
+
+        web = new WebView(this);
+        web.setBackgroundColor(0xFF000000);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);          // localStorage для настроек
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setTextZoom(100);                   // системный масштаб шрифта не ломает вёрстку
+
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return loader.shouldInterceptRequest(request.getUrl());
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                // Только локальные страницы; внешние ссылки не открываем.
+                return !"appassets.androidplatform.net".equals(request.getUrl().getHost());
+            }
+        });
+        web.addJavascriptInterface(new Bridge(), "AndroidBridge");
+        setContentView(web);
+        hideSystemUi();
+        web.loadUrl(START_URL);
+    }
+
+    private void hideSystemUi() {
+        web.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                | View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) hideSystemUi();
+    }
+
+    @Override
+    public void onBackPressed() {
+        // Как лаунчер мы не закрываемся: «Назад» отдаём веб-части.
+        web.evaluateJavascript("window.HL && HL.app && HL.app.onBack && HL.app.onBack()", null);
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (web != null) web.destroy();
+        super.onDestroy();
+    }
+
+    /** Методы, доступные из JS как window.AndroidBridge. */
+    private class Bridge {
+
+        @JavascriptInterface
+        public String getPlatformInfo() {
+            try {
+                JSONObject o = new JSONObject();
+                o.put("platform", "android");
+                o.put("sdk", Build.VERSION.SDK_INT);
+                o.put("release", Build.VERSION.RELEASE);
+                o.put("model", Build.MODEL);
+                o.put("hardware", Build.HARDWARE);
+                o.put("appVersion", BuildConfigHolder.versionName(MainActivity.this));
+                return o.toString();
+            } catch (Exception e) {
+                return "{\"platform\":\"android\"}";
+            }
+        }
+
+        /** Запуск внешнего приложения (музыка/навигация). kind: "music" | "navigation". */
+        @JavascriptInterface
+        public boolean launchApp(String kind, String pkg) {
+            PackageManager pm = getPackageManager();
+            Intent i = null;
+            if (pkg != null && !pkg.isEmpty()) i = pm.getLaunchIntentForPackage(pkg);
+            if (i == null && "music".equals(kind)) {
+                i = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC);
+            } else if (i == null && "navigation".equals(kind)) {
+                i = new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0"));
+            }
+            if (i == null || i.resolveActivity(pm) == null) return false;
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try {
+                startActivity(i);
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        /** Сохранение текстового отчёта диагностики в «Загрузки». */
+        @JavascriptInterface
+        public boolean saveText(String name, String text) {
+            if (Build.VERSION.SDK_INT < 29) return false; // на старых Android нужен WRITE_EXTERNAL_STORAGE
+            try {
+                ContentValues v = new ContentValues();
+                v.put(MediaStore.Downloads.DISPLAY_NAME, name.replaceAll("[^A-Za-z0-9._-]", "_"));
+                v.put(MediaStore.Downloads.MIME_TYPE, "text/plain");
+                v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                if (uri == null) return false;
+                try (OutputStream os = getContentResolver().openOutputStream(uri)) {
+                    if (os == null) return false;
+                    os.write(text.getBytes(StandardCharsets.UTF_8));
+                }
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public void keepScreenOn(final boolean on) {
+            runOnUiThread(() -> {
+                if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            });
+        }
+    }
+
+    /** Имя версии без генерации BuildConfig. */
+    private static final class BuildConfigHolder {
+        static String versionName(Activity a) {
+            try {
+                return a.getPackageManager().getPackageInfo(a.getPackageName(), 0).versionName;
+            } catch (Exception e) {
+                return "?";
+            }
+        }
+    }
+}

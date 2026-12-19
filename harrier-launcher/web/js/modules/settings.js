@@ -1,0 +1,110 @@
+/* Настройки лаунчера. */
+(function (HL) {
+  'use strict';
+  var U = HL.util;
+  var ACCENTS = [['ice', '#4cc9f0'], ['teal', '#2fd6b5'], ['amber', '#ffb547'], ['red', '#ff5d6c'], ['white', '#dfe8f1']];
+
+  function seg(key, options) {
+    var cur = HL.store.get(key);
+    return '<div class="seg" data-seg="' + key + '">' + options.map(function (o) {
+      return '<button data-val="' + o[0] + '"' + (cur === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>';
+    }).join('') + '</div>';
+  }
+
+  var set = {
+    init: function (el) {
+      var self = this;
+      this.el = el;
+      this.render();
+      U.on(el, '[data-sw]', function (e, b) {
+        var k = b.getAttribute('data-sw');
+        HL.store.set(k, !HL.store.get(k)); self.render();
+      });
+      U.on(el, '[data-seg] [data-val]', function (e, b) {
+        var k = b.parentNode.getAttribute('data-seg');
+        HL.store.set(k, b.getAttribute('data-val')); self.render();
+      });
+      U.on(el, '[data-accent]', function (e, b) { HL.store.set('accent', b.getAttribute('data-accent')); self.render(); });
+      U.on(el, '[data-do]', function (e, b) { self.action(b.getAttribute('data-do')); });
+      el.addEventListener('input', function (e) {
+        if (e.target.name === 'brightness') { HL.ui.paintRange(e.target); HL.store.set('brightness', +e.target.value); }
+      });
+      el.addEventListener('change', function (e) {
+        if (e.target.name === 'musicPackage' || e.target.name === 'navPackage') HL.store.set(e.target.name, e.target.value.trim());
+        if (e.target.name === 'carFile' && e.target.files[0]) self.loadCarImage(e.target.files[0]);
+      });
+      HL.store.on('reset', function () { self.render(); });
+    },
+    show: function () { this.render(); },
+    render: function () {
+      var s = HL.store.all(), info = HL.platform.info();
+      this.el.innerHTML = '<div class="set">' +
+        '<div class="card"><div class="panel-h">Режим работы</div>' +
+          '<div class="srow"><span class="sl">DEMO MODE<small>Все показатели, климат и камеры — виртуальные, помечены DEMO</small></span>' + HL.ui.switchHtml('demoMode', true, true) + '</div>' +
+          '<div class="srow"><span class="sl">Аппаратный режим<small>Заблокирован до отдельной проверки совместимости оборудования</small></span>' + HL.ui.switchHtml('hardwareMode', false, true) + '</div>' +
+          '<div class="srow"><span class="sl">DEMO-панель<small>Скорость, обороты, температуры, ошибки, сценарии</small></span><button class="btn sm primary" data-do="demo">Открыть</button></div>' +
+        '</div>' +
+        '<div class="card"><div class="panel-h">Рабочий стол</div>' +
+          '<div class="srow"><span class="sl">Расположение виджетов<small>Или удерживайте любой виджет на главном экране</small></span><button class="btn sm" data-do="editLayout">' + U.icon('grid') + 'Настроить</button></div>' +
+          '<div class="srow"><span class="sl">Сбросить расположение</span><button class="btn sm" data-do="resetLayout">Сбросить</button></div>' +
+        '</div>' +
+        '<div class="card"><div class="panel-h">Внешний вид</div>' +
+          '<div class="srow"><span class="sl">Цвет подсветки</span><div class="swatches">' + ACCENTS.map(function (a) {
+            return '<button class="swatch' + (s.accent === a[0] ? ' on' : '') + '" data-accent="' + a[0] + '" style="background:' + a[1] + '" aria-label="' + a[0] + '"></button>';
+          }).join('') + '</div></div>' +
+          '<div class="srow"><span class="sl">Яркость интерфейса<small>' + s.brightness + '%</small></span><input type="range" name="brightness" min="30" max="100" value="' + s.brightness + '" style="width:12rem"></div>' +
+          '<div class="srow"><span class="sl">Упрощённая анимация<small>Для слабых процессоров</small></span>' + HL.ui.switchHtml('reduceMotion', s.reduceMotion) + '</div>' +
+        '</div>' +
+        '<div class="card"><div class="panel-h">Автомобиль</div>' +
+          '<div class="srow"><span class="sl">Двигатель<small>Шкала тахометра и DEMO-профиль</small></span>' + seg('engine', [['1MZ-FE', '3.0 V6'], ['5S-FE', '2.2 I4']]) + '</div>' +
+          '<div class="srow"><span class="sl">Расположение руля<small>Для схемы климата</small></span>' + seg('steering', [['right', 'Правый (JDM)'], ['left', 'Левый']]) + '</div>' +
+          '<div class="srow"><span class="car-thumb" style="background-image:url(\'' + (s.carImage || 'assets/img/harrier-1999.webp') + '\')"></span>' +
+            '<span class="sl">Фото автомобиля<small>' + (s.carImage ? 'Своё фото' : 'Toyota Harrier 1999') + '</small></span>' +
+            '<label class="btn sm">Заменить<input type="file" name="carFile" accept="image/*" style="display:none"></label>' +
+            (s.carImage ? '<button class="btn sm" data-do="resetCar">Сбросить</button>' : '') + '</div>' +
+        '</div>' +
+        '<div class="card"><div class="panel-h">Приложения (APK)</div>' +
+          '<div class="srow"><span class="sl">Музыка<small>Имя пакета; пусто — системный выбор</small></span><input type="text" name="musicPackage" placeholder="com.example.player" value="' + U.esc(s.musicPackage) + '"></div>' +
+          '<div class="srow"><span class="sl">Навигация<small>Имя пакета; пусто — системный выбор</small></span><input type="text" name="navPackage" placeholder="ru.yandex.yandexnavi" value="' + U.esc(s.navPackage) + '"></div>' +
+        '</div>' +
+        '<div class="card"><div class="panel-h">Тестирование и данные</div>' +
+          '<div class="srow"><span class="sl">Проверка адаптивности<small>800×480 · 1024×600 · 1280×720 · 1920×720</small></span><button class="btn sm" data-do="preview">Открыть</button></div>' +
+          '<div class="srow"><span class="sl">Сбросить все настройки</span><button class="btn sm danger" data-do="resetAll">Сбросить</button></div>' +
+          '<div class="srow"><span class="sl">Harrier Launcher ' + HL.VERSION + '<small>Платформа: ' + U.esc(info.platform) + ' · работает без интернета</small></span></div>' +
+        '</div>' +
+      '</div>';
+      U.$$('input[type=range]', this.el).forEach(HL.ui.paintRange);
+    },
+    action: function (a) {
+      var self = this;
+      if (a === 'demo') HL.modules.demoPanel.open();
+      if (a === 'editLayout') { HL.app.go('dashboard'); setTimeout(function () { HL.modules.dashboard.setEditing(true); }, 50); }
+      if (a === 'resetLayout') { HL.store.set('layout', HL.store.defaults('layout')); HL.ui.toast('Расположение сброшено', 'ok'); }
+      if (a === 'resetCar') { HL.store.set('carImage', null); this.render(); }
+      if (a === 'preview') window.open('preview.html', '_blank');
+      if (a === 'resetAll') {
+        HL.ui.confirm({ title: 'Сбросить все настройки?', text: 'Раскладка, тема, фото и параметры вернутся к значениям по умолчанию.', ok: 'Сбросить', danger: true })
+          .then(function (ok) { if (ok) { HL.store.reset(); HL.app.applyTheme(); self.render(); HL.ui.toast('Настройки сброшены', 'ok'); } });
+      }
+    },
+    /** Уменьшает фото до 1280 px и сохраняет как JPEG dataURL (влезает в localStorage). */
+    loadCarImage: function (file) {
+      var self = this, reader = new FileReader();
+      reader.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          var k = Math.min(1, 1280 / img.width), c = document.createElement('canvas');
+          c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          HL.store.set('carImage', c.toDataURL('image/jpeg', 0.85));
+          self.render(); HL.ui.toast('Фото автомобиля обновлено', 'ok');
+        };
+        img.onerror = function () { HL.ui.toast('Не удалось открыть изображение', 'error'); };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+  HL.modules = HL.modules || {};
+  HL.modules.settings = set;
+})(window.HL = window.HL || {});

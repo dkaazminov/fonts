@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harrier Launcher — проверка адаптивности</title>
+<style>
+  body { margin: 0; background: #0b0d10; color: #cfd6dd; font: 14px Roboto, Arial, sans-serif; padding: 16px; }
+  h1 { font-size: 18px; margin: 0 0 4px; } p { color: #7d8894; margin: 0 0 16px; }
+  .wrap { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+  figure { margin: 0; }
+  figcaption { margin-bottom: 6px; font-size: 12px; color: #8a96a3; }
+  .box { overflow: hidden; border: 2px solid #20262e; border-radius: 10px; background: #000; }
+  iframe { border: 0; transform-origin: 0 0; display: block; }
+  .ctrl { margin-bottom: 14px; }
+  button { background: #18202a; color: #cfd6dd; border: 1px solid #2a3440; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+</style>
+</head>
+<body>
+<h1>Проверка адаптивности</h1>
+<p>Один и тот же интерфейс в типичных разрешениях автомагнитол. Каждый кадр — независимый экземпляр приложения (DEMO MODE).</p>
+<div class="ctrl">Масштаб: <button data-s="0.4">40%</button> <button data-s="0.55">55%</button> <button data-s="0.75">75%</button> <button data-s="1">100%</button></div>
+<div class="wrap" id="wrap"></div>
+<script>
+  var SIZES = [[800, 480, '7" 800×480'], [1024, 600, '9" 1024×600 (целевой)'], [1280, 720, '9–10" 1280×720'], [1920, 720, 'Широкий 1920×720'], [600, 1024, 'Портрет 600×1024']];
+  var wrap = document.getElementById('wrap');
+  function render(scale) {
+    wrap.innerHTML = '';
+    SIZES.forEach(function (s) {
+      var fig = document.createElement('figure');
+      fig.innerHTML = '<figcaption>' + s[2] + '</figcaption><div class="box" style="width:' + s[0] * scale + 'px;height:' + s[1] * scale + 'px"><iframe src="index.html" width="' + s[0] + '" height="' + s[1] + '" style="transform:scale(' + scale + ')"></iframe></div>';
+      wrap.appendChild(fig);
+    });
+  }
+  document.querySelectorAll('[data-s]').forEach(function (b) { b.onclick = function () { render(+b.dataset.s); }; });
+  render(0.55);
+</script>
+</body>
+</html>

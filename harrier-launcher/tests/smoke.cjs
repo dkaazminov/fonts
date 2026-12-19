@@ -1,0 +1,268 @@
+/* Автотесты браузерного прототипа (Playwright, Chromium).
+ * Запуск: node tests/smoke.cjs        (скриншоты: --shots)
+ * Проверяет логику адаптеров/декодеров и основные пользовательские сценарии в DEMO MODE. */
+const path = require('path');
+let chromium;
+try { ({ chromium } = require('playwright')); }
+catch (e) { console.error('Нужен Playwright: npm i -D playwright && npx playwright install chromium'); process.exit(2); }
+
+const URL = 'file://' + path.resolve(__dirname, '../web/index.html');
+const SHOTS = process.argv.includes('--shots');
+let passed = 0, failed = 0;
+function ok(cond, name, extra) {
+  if (cond) { passed++; console.log('  \u2713 ' + name); }
+  else { failed++; console.log('  \u2717 ' + name + (extra !== undefined ? '  → ' + JSON.stringify(extra) : '')); }
+}
+const wait = (p, ms) => p.waitForTimeout(ms);
+const APP_ID = { climate: 'climate', dvr: 'dvr', monitor: 'monitor', diagnostics: 'diag', settings: 'settings' };
+/** Навигация так же, как пальцем: «Домой» на системной панели или меню приложений. */
+async function nav(page, s) {
+  if (s === 'dashboard') { await page.click('#sysbar [data-sb=home]'); return; }
+  await page.click('#sysbar [data-sb=apps]'); await wait(page, 300);
+  await page.click(`#launcher [data-app=${APP_ID[s]}]`);
+}
+
+(async () => {
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 1024, height: 600 } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto(URL);
+  await wait(page, 1500);
+
+  console.log('\n[1] Декодеры OBD и справочник');
+  const unit = await page.evaluate(() => {
+    const P = HL.pids, r = {};
+    r.rpm = P.decode('41 0C 1A F8').value;
+    r.coolant = P.decode('41 05 7B').value;
+    r.speedNoSpaces = P.decode('410D3C\r\r>').value;
+    r.noData = P.decode('NO DATA').error;
+    r.supported = P.parseSupported('41 00 BE 1F A8 13');
+    r.dtc = P.parseDTCs('43 01 71 03 00 00 00');
+    r.dtcMulti = P.parseDTCs('43 01 71 03 00 04 20\r43 C1 23 00 00 00 00');
+    r.roundtrip = Object.keys(P.table).every(pid => {
+      const d = P.table[pid]; const v = (d.min + d.max) / 2;
+      const back = P.decode(P.encode(pid, v)).value;
+      return Math.abs(back - v) <= (d.max - d.min) / 200 + 0.6;
+    });
+    r.supRoundtrip = JSON.stringify(P.parseSupported(P.encodeSupported(0, ['04', '05', '0C', '0D', '20']))) === JSON.stringify(['04', '05', '0C', '0D', '20']);
+    r.dtcRoundtrip = JSON.stringify(P.parseDTCs(P.encodeDTCs(['P0171', 'P0420', 'U0100'], 0x43), 0x43));
+    r.describe = HL.dtcDb.describe('P0171');
+    r.describeUnknown = HL.dtcDb.describe('P1349');
+    return r;
+  });
+  ok(unit.rpm === 1726, 'PID 0C: 41 0C 1A F8 = 1726 об/мин', unit.rpm);
+  ok(unit.coolant === 83, 'PID 05: 41 05 7B = 83 °C', unit.coolant);
+  ok(unit.speedNoSpaces === 60, 'Ответ без пробелов с приглашением >', unit.speedNoSpaces);
+  ok(unit.noData === 'no-data', 'NO DATA распознаётся');
+  ok(JSON.stringify(unit.supported) === JSON.stringify(['01','03','04','05','06','07','0C','0D','0E','0F','10','11','13','15','1C','1F','20']), 'Маска PID 0100', unit.supported);
+  ok(JSON.stringify(unit.dtc) === '["P0171","P0300"]', 'Режим 03: P0171, P0300', unit.dtc);
+  ok(JSON.stringify(unit.dtcMulti) === '["P0171","P0300","P0420","U0123"]', 'Режим 03: несколько кадров и U-коды', unit.dtcMulti);
+  ok(unit.roundtrip, 'Кодирование ↔ декодирование всех PID');
+  ok(unit.supRoundtrip, 'Кодирование ↔ разбор маски PID');
+  ok(unit.dtcRoundtrip === '["P0171","P0420","U0100"]', 'Кодирование ↔ разбор DTC', unit.dtcRoundtrip);
+  ok(/бедная/.test(unit.describe), 'Расшифровка P0171 на русском');
+  ok(/Toyota/.test(unit.describeUnknown), 'Неизвестный P1xxx → код производителя');
+
+  console.log('\n[2] Предохранитель и блокировка оборудования');
+  const safety = await page.evaluate(async () => {
+    const S = HL.safety, r = {};
+    r.hw = S.hardwareAllowed();
+    r.read = S.checkObdCommand('010C').ok;
+    r.at = S.checkObdCommand('ATZ').ok && S.checkObdCommand('AT RV').ok;
+    r.clear = S.checkObdCommand('04').ok;
+    r.clearForced = S.checkObdCommand('04', { allowClearDtc: true }).ok;
+    r.write = S.checkObdCommand('2E F1 90 00').ok;
+    r.atBad = S.checkObdCommand('ATMA').ok;
+    try { await new HL.ELM327Adapter(null).connect(); r.elm = 'connected'; } catch (e) { r.elm = e.message; }
+    try { await new HL.ToyotaTDIAdapter().connect(); r.tdi = 'connected'; } catch (e) { r.tdi = 'rejected'; }
+    try { await new HL.UnverifiedCANAdapter().connect(); r.can = 'connected'; } catch (e) { r.can = 'rejected'; }
+    try { await new HL.VehicleClimateAdapter().toggle('ac'); r.vclimate = 'sent'; } catch (e) { r.vclimate = 'rejected'; }
+    HL.store.set('demoMode', false); HL.store.set('hardwareMode', true);
+    r.modes = [HL.store.get('demoMode'), HL.store.get('hardwareMode')];
+    r.uvc = HL.app.cameras.status('usb-1');
+    return r;
+  });
+  ok(safety.hw === false, 'Аппаратный режим заблокирован');
+  ok(safety.read && safety.at, 'Чтение (01xx) и безопасные AT-команды разрешены');
+  ok(!safety.clear && !safety.clearForced, 'Сброс ошибок (04) заблокирован даже с флагом');
+  ok(!safety.write && !safety.atBad, 'Пишущие режимы и AT-команды вне списка заблокированы');
+  ok(/заблокирован/.test(safety.elm), 'ELM327 не подключается', safety.elm);
+  ok(safety.tdi === 'rejected' && safety.can === 'rejected', 'Toyota TDI и CAN не подключаются');
+  ok(safety.vclimate === 'rejected', 'Команды штатному климату отклоняются');
+  ok(safety.modes[0] === true && safety.modes[1] === false, 'Режимы нельзя переключить через store');
+  ok(safety.uvc === 'unavailable', 'USB-камера недоступна без аппаратного режима');
+
+  console.log('\n[3] Виртуальный климат');
+  const cl = await page.evaluate(async () => {
+    const c = HL.app.climate, r = {};
+    await c.setTemp(40); r.hi = HL.ClimateAdapter.formatTemp(c.getState().temp);
+    await c.setTemp(5); r.lo = HL.ClimateAdapter.formatTemp(c.getState().temp);
+    await c.setTemp(22);
+    await c.setFan(99); r.fanMax = c.getState().fan;
+    await c.setFan(-3); r.fanMin = c.getState().fan;
+    r.autoOffAfterFan = c.getState().auto === false;
+    await c.toggle('frontDefrost'); const s = c.getState();
+    r.def = s.mode === 'def' && s.ac && !s.recirc;
+    await c.toggle('frontDefrost'); r.defBack = c.getState().mode !== 'def';
+    await c.toggle('rearDefog'); r.rear = c.getState().rearDefogLeft === 900;
+    await c.toggle('rearDefog');
+    await c.toggle('power'); r.off = c.getState().power === false;
+    await c.toggle('auto'); r.autoOn = c.getState().power && c.getState().auto;
+    try { await c.setMode('bad'); r.badMode = 'ok'; } catch (e) { r.badMode = 'rejected'; }
+    return r;
+  });
+  ok(cl.hi === 'HI' && cl.lo === 'LO', 'Границы температуры: LO / HI', cl);
+  ok(cl.fanMax === 7 && cl.fanMin === 1, 'Вентилятор 1…7');
+  ok(cl.autoOffAfterFan, 'Ручной вентилятор выключает AUTO');
+  ok(cl.def && cl.defBack, 'Обдув стекла: A/C, свежий воздух, возврат режима');
+  ok(cl.rear, 'Обогрев заднего стекла: таймер 15 мин');
+  ok(cl.off && cl.autoOn, 'Выключение и включение через AUTO');
+  ok(cl.badMode === 'rejected', 'Неизвестный режим отклоняется');
+
+  console.log('\n[4] Навигация по разделам');
+  for (const s of ['climate', 'dvr', 'monitor', 'diagnostics', 'settings', 'dashboard']) {
+    await nav(page, s); await wait(page, 400);
+    const active = await page.evaluate(() => document.querySelector('.screen.active').dataset.screen);
+    ok(active === s, 'Раздел открывается: ' + s);
+  }
+
+  console.log('\n[5] DEMO: скорость, обороты, отметки DEMO');
+  await page.evaluate(() => { HL.demoSim.set('speed', 90); HL.demoSim.set('rpm', 3000); });
+  await wait(page, 12000);
+  const dash = await page.evaluate(() => ({
+    speed: +document.querySelector('[data-h=speed]').textContent,
+    rpm: document.querySelector('[data-h=rpm]').textContent,
+    demoTags: document.querySelector('[data-h=src]').textContent === 'DEMO' ? 3 : 0,
+    badge: getComputedStyle(document.getElementById('demoBadge')).display !== 'none'
+  }));
+  ok(dash.speed === 90, 'Спидометр показывает заданную скорость', dash.speed);
+  ok(/3\D?000/.test(dash.rpm), 'Тахометр показывает обороты', dash.rpm);
+  ok(dash.demoTags >= 3 && dash.badge, 'Искусственные данные помечены DEMO');
+  await page.evaluate(() => HL.demoSim.applyPreset('overheat'));
+  await wait(page, 7000);
+  ok(await page.evaluate(() => !!document.querySelector('.hero-alerts [data-alert=coolant]')), 'Перегрев: предупреждение на главном экране');
+  ok(await page.evaluate(() => !document.querySelector('#dashSide [data-w=coolant], #dashSide [data-w=voltage]')), 'Температура ОЖ и АКБ не занимают главный экран по умолчанию');
+  await page.evaluate(() => HL.demoSim.applyPreset('parking'));
+
+  console.log('\n[6] Климат: кнопки интерфейса');
+  await nav(page, 'climate'); await wait(page, 300);
+  const before = await page.evaluate(() => HL.app.climate.getState());
+  await page.click('#scr-climate [data-a=ac]');
+  await page.click('#scr-climate [data-a=recirc]');
+  await page.click('#scr-climate [data-wheel=temp] .tri.up');
+  await page.click('#scr-climate [data-mode=feet]');
+  await wait(page, 200);
+  const after = await page.evaluate(() => ({ s: HL.app.climate.getState(), feetOn: document.querySelector('#scr-climate [data-mode=feet]').classList.contains('on'),
+    air: document.querySelectorAll('#scr-climate .beam.on[data-z=feet]').length, faceAir: document.querySelectorAll('#scr-climate .beam.on[data-z=face]').length }));
+  ok(after.s.ac !== before.ac, 'A/C переключается');
+  ok(after.s.recirc !== before.recirc, 'Рециркуляция переключается');
+  ok(after.s.temp === Math.min(32.5, before.temp + 0.5), 'Температура +0,5', [before.temp, after.s.temp]);
+  ok(after.feetOn && after.air > 0 && after.faceAir === 0, 'Режим «Ноги»: подсвечены потоки к ногам');
+  ok(await page.evaluate(() => document.querySelector('#sysbar [data-sbv=temp]').textContent.indexOf(HL.ClimateAdapter.formatTemp(HL.app.climate.getState().temp)) === 0), 'Системная панель синхронна с климатом');
+  await page.click('#scr-climate [data-wheel=temp] [data-tv=up]'); await wait(page, 100);
+  ok(await page.evaluate(() => HL.app.climate.getState().temp) === Math.min(32.5, after.s.temp + 0.5), 'Колесо температуры: тап по верхнему значению');
+  await page.click('#scr-climate [data-c=track] [data-lvl="7"]'); await wait(page, 100);
+  ok(await page.evaluate(() => HL.app.climate.getState().fan) === 7, 'Шкала вентилятора: тап по сегменту');
+
+  console.log('\n[7] Видеорегистратор');
+  await nav(page, 'dvr'); await wait(page, 500);
+  const dvr = await page.evaluate(() => ({
+    rec: document.querySelector('#scr-dvr [data-rec]').textContent,
+    recs: document.querySelector('#scr-dvr [data-recs]').textContent,
+    canvas: !!document.querySelector('#scr-dvr canvas'),
+    recording: HL.app.cameras.isRecording('demo-front')
+  }));
+  ok(dvr.canvas, 'Изображение камеры на экране DVR');
+  ok(/Нет записи/.test(dvr.rec) && !dvr.recording, 'В DEMO запись не имитируется');
+  ok(/не имитируется/.test(dvr.recs), 'Список записей пуст с пояснением');
+  await page.click('#scr-dvr [data-act=switch]'); await wait(page, 200);
+  ok(await page.evaluate(() => HL.store.get('dvrSource')) === 'demo-rear', 'Переключение камеры');
+  await page.click('#scr-dvr [data-act=full]'); await wait(page, 400);
+  ok(await page.evaluate(() => document.getElementById('dvrFull').classList.contains('open')), 'Полноэкранный режим открывается');
+  await page.keyboard.press('Escape'); await wait(page, 400);
+  ok(await page.evaluate(() => !document.getElementById('dvrFull').classList.contains('open')), 'Esc / «Назад» закрывает полный экран');
+  await page.evaluate(() => HL.demoSim.set('cameraConnected', false)); await wait(page, 200);
+  ok(await page.evaluate(() => document.getElementById('indCam').classList.contains('err')), 'Отключение камеры видно в статус-баре');
+  await page.evaluate(() => { HL.demoSim.set('cameraConnected', true); HL.store.set('dvrSource', 'demo-front'); });
+
+  console.log('\n[8] Диагностика');
+  await page.evaluate(() => { HL.demoSim.injectDtc('P0171'); HL.demoSim.injectDtc('P0135', true); });
+  await nav(page, 'diagnostics'); await wait(page, 300);
+  await page.click('[data-tab=dtc]'); await page.click('[data-do=readDtc]'); await wait(page, 300);
+  const dtcText = await page.textContent('#scr-diagnostics [data-body]');
+  ok(/P0171/.test(dtcText) && /P0135/.test(dtcText) && /горит/.test(dtcText), 'Чтение и отображение ошибок');
+  await page.click('[data-do=clearDtc]'); await wait(page, 200);
+  await page.click('#modal [data-r="1"]'); await wait(page, 300);
+  ok(/Ошибок не найдено/.test(await page.textContent('#scr-diagnostics [data-body]')), 'DEMO-сброс ошибок с подтверждением');
+  await page.click('[data-tab=params]'); await page.click('[data-do=readParams]'); await wait(page, 300);
+  ok(/не поддерж|нет ответа/.test(await page.textContent('#scr-diagnostics [data-body]')), 'Чтение параметров: неподдерживаемые PID отмечены');
+  await page.click('[data-tab=sensors]'); await page.click('[data-do=checkSensors]'); await wait(page, 3500);
+  ok(/Доступно \d+ из \d+/.test(await page.textContent('#scr-diagnostics [data-body]')), 'Проверка датчиков завершается');
+  await page.click('[data-tab=log]'); await wait(page, 200);
+  ok((await page.$$eval('#scr-diagnostics .log > div', d => d.length)) > 5, 'Журнал диагностики заполняется');
+
+  console.log('\n[9] Потеря и восстановление связи OBD');
+  await nav(page, 'dashboard');
+  await page.evaluate(() => HL.demoSim.set('obdPlugged', false)); await wait(page, 800);
+  const lost = await page.evaluate(() => ({ st: HL.app.vehicle.obd.status, sp: document.querySelector('[data-h=speed]').textContent, alert: !!document.querySelector('[data-alert=obd]'), ind: document.getElementById('indObd').className }));
+  ok(lost.st === 'error' && lost.sp === '--' && lost.alert && /err/.test(lost.ind), 'Нет связи: прочерки и индикатор', lost);
+  await page.evaluate(() => HL.demoSim.set('obdPlugged', true)); await wait(page, 1500);
+  ok(await page.evaluate(() => HL.app.vehicle.obd.status) === 'connected', 'Автоматическое переподключение');
+
+  console.log('\n[10] Настройка расположения виджетов');
+  await nav(page, 'dashboard'); await wait(page, 300);
+  const order0 = await page.$$eval('#dashSide > .w', e => e.map(x => x.dataset.w));
+  await page.click('[data-h=edit]'); await wait(page, 200);
+  await page.click('#dashSide [data-w=music]', { position: { x: 20, y: 20 }, force: true });
+  await page.click('#dashSide [data-w=nav]', { position: { x: 20, y: 20 }, force: true });
+  await wait(page, 200);
+  await page.click('#dashSide [data-w=dvr] [data-e=hide]', { force: true }); await wait(page, 200);
+  await page.click('[data-add=clock]'); await wait(page, 200);
+  await page.click('[data-e=done]');
+  await page.reload(); await wait(page, 1500);
+  const order1 = await page.$$eval('#dashSide > .w', e => e.map(x => x.dataset.w));
+  ok(order1.indexOf('nav') < order1.indexOf('music') && order0.indexOf('music') < order0.indexOf('nav'), 'Обмен виджетов сохраняется после перезагрузки', order1);
+  ok(order1.indexOf('dvr') < 0 && order1.indexOf('clock') > 0, 'Скрытие и добавление виджетов', order1);
+  await page.evaluate(() => HL.store.set('layout', HL.store.defaults('layout')));
+
+  console.log('\n[11] Настройки');
+  await nav(page, 'settings'); await wait(page, 300);
+  await page.click('[data-accent=amber]');
+  ok(await page.evaluate(() => document.body.dataset.accent) === 'amber', 'Смена цвета подсветки');
+  await page.click('#sysbar [data-sb=apps]'); await wait(page, 300);
+  ok(await page.evaluate(() => document.getElementById('launcher').classList.contains('open')), 'Меню приложений открывается');
+  await page.click('#sysbar [data-sb=back]'); await wait(page, 300);
+  ok(await page.evaluate(() => !document.getElementById('launcher').classList.contains('open')), '«Назад» закрывает меню приложений');
+  await page.evaluate(() => HL.store.reset()); await page.evaluate(() => HL.app.applyTheme());
+
+  ok(errors.length === 0, 'Нет ошибок JavaScript в консоли', errors);
+
+  if (SHOTS) {
+    console.log('\n[12] Скриншоты');
+    const out = path.resolve(__dirname, '../docs/screenshots');
+    for (const [w, h] of [[1024, 600], [800, 480], [1280, 720]]) {
+      const p = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: w === 1024 ? 2 : 1 });
+      await p.goto(URL); await wait(p, 1200);
+      await p.evaluate(() => HL.demoSim.applyPreset('city'));
+      await wait(p, 9000);
+      const screens = w === 1024 ? ['dashboard', 'climate', 'dvr', 'monitor', 'diagnostics', 'settings'] : ['dashboard'];
+      for (const s of screens) {
+        await p.evaluate(s => HL.app.go(s), s); await wait(p, 700);
+        await p.screenshot({ path: `${out}/${s}-${w}x${h}.png` });
+      }
+      if (w === 1024) {
+        await p.evaluate(() => { HL.app.go('dashboard'); HL.modules.demoPanel.open(); }); await wait(p, 600);
+        await p.screenshot({ path: `${out}/demo-panel-${w}x${h}.png` });
+      }
+      await p.close();
+    }
+    console.log('  сохранено в docs/screenshots');
+  }
+
+  await browser.close();
+  console.log(`\nИтог: ${passed} пройдено, ${failed} не пройдено`);
+  process.exit(failed ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
