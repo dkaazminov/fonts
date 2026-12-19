@@ -568,3 +568,61 @@ body.live .app .app-ico { width: 4.6rem; height: 4.6rem; }
 body.live .apps { grid-template-columns: repeat(auto-fill, minmax(7.4rem, 1fr)); }
 body.live .app { font-size: .82rem; }
 .cl-island > svg { width: 1.3rem; height: 1.3rem; color: var(--accent); }
+
+/* ---------- APK: главный экран-«шоурум» ---------- */
+.home.show { position: relative; display: block; height: 100%; overflow: hidden; }
+.show .stage { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: #000; overflow: hidden; }
+/* тёплый свет сверху-сзади, как в студии */
+.st-glow { position: absolute; left: 10%; right: 10%; top: -30%; height: 110%; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 196, 140, .22), rgba(255, 170, 110, .07) 55%, transparent); }
+/* светящееся кольцо подиума позади машины */
+.st-ring { position: absolute; left: -6%; right: -6%; top: 44%; height: 46%; border-radius: 50%;
+  border-top: .16rem solid rgba(255, 226, 190, .75);
+  box-shadow: 0 -.5rem 2.4rem rgba(255, 190, 130, .35), inset 0 .8rem 2.6rem rgba(255, 200, 150, .14); }
+/* глянцевый пол */
+.st-floor { position: absolute; left: 0; right: 0; top: 62%; bottom: 0;
+  background: radial-gradient(60% 55% at 50% 0%, rgba(255, 214, 170, .10), transparent 70%), linear-gradient(#0b0b0c, #000 80%); }
+.show .hero-car { left: 24%; right: 8%; top: 4%; bottom: auto; height: 64%; background-position: center bottom; z-index: 1; }
+/* отражение машины в полу */
+.st-refl { position: absolute; left: 24%; right: 8%; top: 67.5%; height: 64%; background: no-repeat center bottom / contain;
+  transform: scaleY(-1); opacity: .2; }
+.st-fade { position: absolute; left: 0; right: 0; top: 66%; bottom: 0; background: linear-gradient(rgba(0, 0, 0, 0), #000 45%); }
+.show .hero-speed { left: 1.8rem; top: 1rem; z-index: 2; }
+.show .hero-speed .v { font-size: 6.2rem; font-weight: 200; }
+.show .hero-speed .u { font-size: 1.4rem; font-weight: 300; color: var(--text); }
+.sh-line { display: block; width: 10.5rem; height: .14rem; margin-top: .6rem; border-radius: .1rem; background: linear-gradient(90deg, rgba(255, 255, 255, .85), rgba(255, 255, 255, .2)); }
+.show .rpm { width: auto; margin-top: .35rem; }
+.show .rpm-lbl { font-size: .68rem; letter-spacing: .08em; text-transform: uppercase; }
+.sh-model { position: absolute; left: 1.8rem; top: 9.6rem; z-index: 2; }
+.sh-model b { display: block; font-size: .95rem; font-weight: 300; letter-spacing: .38em; }
+.sh-model span { display: block; color: var(--text2); font-size: .68rem; margin-top: .3rem; letter-spacing: .06em; }
+.show .hero-alerts { left: 1.8rem; bottom: auto; top: 11rem; z-index: 2; }
+/* карточки снизу */
+.side.sh-cards { position: absolute; left: 1.4rem; right: 1.4rem; bottom: .7rem; z-index: 3; overflow: visible;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: auto 4.6rem; grid-auto-rows: auto; gap: .7rem; }
+.sh-cards .w { border-radius: 1.05rem; background: rgba(20, 21, 24, .92); border: 1px solid rgba(255, 255, 255, .06); padding: 0 1.1rem; }
+.sh-cards .w-app { flex-direction: row; align-items: center; justify-content: flex-start; gap: .8rem; }
+.sh-cards .w-app .app-ico { width: 2.6rem; height: 2.6rem; border-radius: .8rem; flex: none; }
+.sh-cards .w-app .app-name { font-size: 1rem; min-width: 0; }
+.sh-cards .w-app .app-name small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sh-cards .w-favs { grid-column: 1 / span 2; grid-row: 1; justify-self: start; padding: .55rem .6rem; }
+.sh-cards .favs { display: flex; height: auto; gap: .5rem; }
+.sh-cards .favs .app { width: 4.6rem; height: 4.2rem; justify-content: center; gap: .25rem; border-radius: .8rem; background: rgba(255, 255, 255, .045); }
+.sh-cards .favs .app .app-ico { width: 2.5rem; height: 2.5rem; }
+.sh-cards .favs .app-l { font-size: .62rem; color: var(--text2); max-width: 4.3rem; }
+.sh-cards .favs .app:nth-child(n+6) { display: none; }
+.sh-cards [data-w=music], .sh-cards [data-w=nav], .sh-cards [data-w=phone], .sh-cards [data-w=climcard] { grid-row: 2; }
+.ico-phone { background: linear-gradient(145deg, #34d399, #0f9d6b); }
+.ico-clim { background: linear-gradient(145deg, #3a4452, #1c2129); }
+.ico-clim svg { color: var(--accent); }
+.w-clim .clim-t { margin-left: auto; font-size: 1.5rem; font-weight: 200; flex: none; }
+body.live #scr-dashboard { padding: 0; }
+/* верхняя строка APK: часы по центру, приветствие слева */
+body.live #topbar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+body.live .tb-logo { display: none; }
+.tb-center { display: flex; flex-direction: column; align-items: center; line-height: 1; }
+body.live .tb-center .tb-time { font-size: 1.85rem; font-weight: 300; letter-spacing: .02em; }
+body.live .tb-center .tb-date { font-size: .58rem; letter-spacing: .18em; text-transform: uppercase; margin-top: .2rem; }
+.tb-greet { display: flex; flex-direction: column; line-height: 1.15; margin-left: .2rem; min-width: 0; }
+.tb-greet b { font-weight: 500; font-size: 1rem; white-space: nowrap; }
+.tb-greet small { color: var(--text2); font-size: .66rem; white-space: nowrap; }

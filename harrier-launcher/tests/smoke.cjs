@@ -361,7 +361,7 @@ async function nav(page, s) {
   ok(await gp.evaluate(() => !document.querySelector('#sysbar [data-a], #sysbar [data-t]') &&
     ['navigation', 'phone', 'radio', 'music', 'video'].every(k => !!document.querySelector('#sysbar [data-launch=' + k + ']'))),
     'Нижняя панель как у Teyes: навигация, телефон, радио, музыка, видео; без кнопок управления климатом');
-  ok(await gp.evaluate(() => [...document.querySelectorAll('#dashSide > .w')].map(w => w.dataset.w).join()) === 'favs,music,nav', 'Справа: избранное, музыка, навигация');
+  ok(await gp.evaluate(() => [...document.querySelectorAll('#dashSide > .w')].map(w => w.dataset.w).join()) === 'favs,music,nav,phone,climcard', 'Главный экран-шоурум: избранное и карточки музыка, навигация, телефон, климат');
   const favLabels = await gp.evaluate(() => [...document.querySelectorAll('[data-w=favs] [data-fav] .app-l')].map(e => e.textContent));
   ok(favLabels.includes('Яндекс Навигатор') && favLabels.includes('YouTube') && !favLabels.includes('Регистратор'), 'Избранное заполнилось известными приложениями', favLabels);
   await gp.click('#sysbar [data-sb=apps]'); await wait(gp, 300);

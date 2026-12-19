@@ -19,6 +19,8 @@
   };
   // Виджеты без реального источника данных в рабочем режиме (APK) не предлагаются
   var LIVE_HIDDEN = ['dvr', 'climate', 'coolant', 'voltage', 'conn'];
+  // APK: главный экран-«шоурум» — машина на сцене, снизу избранное и карточки
+  var LIVE_CARDS = ['favs', 'music', 'nav', 'phone', 'climcard'];
 
   function valueTile(key, icon, title, sub) {
     var meta = HL.VehicleService.META[key];
@@ -42,7 +44,7 @@
     var el = U.html('<div class="w w-app" data-w="' + id + '" data-launch="' + launch + '">' +
       '<span class="app-ico ' + cls + '">' + U.icon(icon) + '</span>' +
       '<span class="app-name">' + title + '<small data-sub>' + sub + '</small></span></div>');
-    var key = launch === 'music' ? 'musicPackage' : 'navPackage';
+    var key = HL.apps.KINDS[launch].key;
     function render() {
       if (!HL.apps.available()) return;
       var a = HL.apps.find(HL.store.get(key));
@@ -68,7 +70,7 @@
       return { el: el, update: function () {}, destroy: function () { h.detach(); } };
     },
     music: function () { return appTile('music', 'music', 'ico-music', 'Музыка', 'Открыть плеер', 'music'); },
-    nav: function () { return appTile('nav', 'nav', 'ico-nav', 'Навигация', 'Открыть карты', 'navigation'); },
+    nav: function () { return appTile('nav', 'nav', 'ico-nav', HL.LIVE ? 'Куда едем?' : 'Навигация', 'Открыть карты', 'navigation'); },
     climate: function () {
       var c = HL.app.climate;
       var el = U.html('<div class="w w-climate" data-w="climate">' +
@@ -130,6 +132,25 @@
       render();
       return { el: el, update: function () {}, destroy: function () { offs.forEach(function (o) { o(); }); } };
     },
+    phone: function () { return appTile('phone', 'phone', 'ico-phone', 'Телефон', 'Bluetooth', 'phone'); },
+    /** APK: карточка климата с CAN-декодера (только показ). */
+    climcard: function () {
+      var c = HL.app.climate;
+      var el = U.html('<div class="w w-app w-clim" data-w="climcard" data-go="climate">' +
+        '<span class="app-ico ico-clim">' + U.icon('fan') + '</span>' +
+        '<span class="app-name">Климат<small data-sub>Нет данных</small></span>' +
+        '<span class="clim-t num" data-t>--</span></div>');
+      function render(st) {
+        var t = HL.ClimateAdapter.formatTemp(st.temp);
+        U.setText(U.$('[data-t]', el), t === '--' ? '' : t + (t === 'LO' || t === 'HI' ? '' : '°'));
+        var parts = [];
+        if (st.auto === true) parts.push('AUTO');
+        if (st.ac === true) parts.push('A/C');
+        U.setText(U.$('[data-sub]', el), !st.ok ? 'Нет данных с CAN' : (parts.length ? parts.join(' · ') : 'Ручками на панели'));
+      }
+      var off = c.on('state', render); render(c.getState());
+      return { el: el, update: function () {}, destroy: off };
+    },
     conn: function () {
       var el = U.html('<div class="w w-conn" data-w="conn"><div class="w-head">' + U.icon('link') + '<span>Подключения</span></div>' +
         '<div class="conn-list"><div class="conn-row">OBD<span data-c="obd"></span></div><div class="conn-row">Камера<span data-c="cam"></span></div></div></div>');
@@ -148,7 +169,22 @@
       this.el = el;
       this.instances = [];
       var eng = HL.demoSim.engine();
-      el.innerHTML =
+      el.innerHTML = HL.LIVE ?
+        // APK: сцена с подсветкой, машина с отражением на полу, скорость слева сверху
+        '<div class="home show">' +
+          '<div class="stage"><div class="st-glow"></div><div class="st-ring"></div><div class="st-floor"></div>' +
+            '<div class="hero-car" role="img" aria-label="Toyota Harrier 1999"></div>' +
+            '<div class="st-refl hero-car-refl"></div><div class="st-fade"></div></div>' +
+          '<div class="hero-speed"><span class="v" data-h="speed">0</span><span class="u">км/ч</span>' +
+            '<i class="sh-line"></i>' +
+            '<div class="rpm gps" data-h="rpmbox"><div class="rpm-bar"><b data-h="rpmbar"></b><s data-h="red"></s></div>' +
+            '<div class="rpm-lbl"><span data-h="rpm">--</span><span data-h="src"></span></div></div></div>' +
+          '<div class="sh-model"><b>HARRIER</b><span data-h="sub"></span>' +
+            '<div class="hero-out"><span data-h="out">--</span>°<small>снаружи</small></div></div>' +
+          '<div class="hero-alerts" data-h="alerts"></div>' +
+          '<button class="hidden" data-h="edit"></button>' +
+          '<div class="side sh-cards" id="dashSide"></div>' +
+        '</div>' :
         '<div class="home">' +
           '<div class="hero">' +
             '<div class="hero-mark">HARRIER</div>' +
@@ -189,6 +225,8 @@
       var custom = HL.store.get('carImage');
       var car = U.$('.hero-car', this.el);
       car.style.backgroundImage = 'url("' + (custom || HL.CAR_IMAGE) + '")';
+      var refl = U.$('.hero-car-refl', this.el);
+      if (refl) { refl.style.backgroundImage = car.style.backgroundImage; refl.classList.toggle('hidden', !!custom); }
       // своё фото (с фоном) мягко растворяем по краям; штатное изображение уже без фона
       car.classList.toggle('photo', !!custom || !HL.CAR_IMAGE_TRANSPARENT);
     },
@@ -203,15 +241,17 @@
       this.instances.forEach(function (w) { if (w.destroy) w.destroy(); });
       this.instances = [];
       this.side.innerHTML = '';
-      HL.store.get('layout').forEach(function (cfg) {
+      var layout = HL.LIVE ? LIVE_CARDS.map(function (id) { return { id: id, visible: true }; }) : HL.store.get('layout');
+      layout.forEach(function (cfg) {
         if (!cfg.visible || !factories[cfg.id] || (HL.LIVE && LIVE_HIDDEN.indexOf(cfg.id) >= 0)) return;
+        if (!WIDGETS[cfg.id]) WIDGETS[cfg.id] = { name: cfg.id };
         var inst = factories[cfg.id]();
         inst.id = cfg.id;
         (WIDGETS[cfg.id].cls || '').split(' ').forEach(function (c) { if (c) inst.el.classList.add(c); });
         inst.el.appendChild(U.html('<div class="w-edit"><button data-e="left" aria-label="Раньше">' + U.icon('left') + '</button>' +
           '<button data-e="hide" aria-label="Скрыть">' + U.icon('eyeoff') + '</button>' +
           '<button data-e="right" aria-label="Позже">' + U.icon('right') + '</button></div>'));
-        self.bindLongPress(inst.el);
+        if (!HL.LIVE) self.bindLongPress(inst.el);
         self.side.appendChild(inst.el);
         self.instances.push(inst);
       });

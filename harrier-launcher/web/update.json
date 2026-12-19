@@ -1,5 +1,5 @@
 {
- "id": "d47fce32391c",
+ "id": "b2c98a5690ca",
  "apk": {
   "versionCode": 7,
   "versionName": "0.7.0",
@@ -8,7 +8,7 @@
  "files": {
   "assets/img/CREDITS.md": "28316b8b0c15c784246904d038d4593248b5cc9968339c74282556ceee910aab",
   "assets/img/harrier-1999.webp": "df05f57242421024b46368388d71c5e9dadc3c7a9d8231173b7baae1e9dbab1f",
-  "css/app.css": "61bccc976899084ba2f0c41bd4376742488c284ab24b754d49772f18077f064d",
+  "css/app.css": "aabbdc787f86995961dc923544cc9913e05067abea449cf099b8263e14523393",
   "index.html": "55f303980aea24bf01f51f4033f34e269c2bde90c82660adb16b400bca0c949e",
   "js/adapters/camera-adapter.js": "62430e7bc412c84310062f83721f103405a43a89055fdb3bfb45928f1e98fe42",
   "js/adapters/can-adapter.js": "6ffc193350327615aa2eadcd421b5224b9fcdcb0c467de641072c969ab4ec885",
@@ -29,14 +29,14 @@
   "js/core/util.js": "43133aff6cb3cea9d8de2e7574e0fb1a5593b08fb82631d88a42df3c0c1f1ecf",
   "js/modules/climate-island.js": "cae60b8395cf6c5fd9d7597d67178753293e85bab779640ffa0a6af0f382ed5a",
   "js/modules/climate.js": "cda86da19df35622c4f6a49bb8615d65ed18338889690b8f03180a4582d72c28",
-  "js/modules/dashboard.js": "5647ff412067543e6618f5c7dd213e5ccbce564113bd096ef65640a68f154ab9",
+  "js/modules/dashboard.js": "7ee76a3a048f09ca0994ad65ff83a2b1e32d32216b4e014887c7635abd91eadc",
   "js/modules/demo-panel.js": "64b128ebd5d56e36b80c117ee7eb2470f5aa66bfb3a88cf68fb83cb4f8d9e720",
   "js/modules/diagnostics.js": "fd11625dc743cd4bac18d3d597eed7e7065b7b563301f338f1a043b85502cba1",
   "js/modules/dvr.js": "b1be0a8803976010c01fa29b9a8d93f2f545752f9ef0111f4b2201e7f04c2584",
   "js/modules/launcher.js": "2564cddd6352b7e1ba6b77f6eaefe6dcc1ef7550912e91744f91ba2fcfed86b8",
   "js/modules/monitor.js": "f51b3c62b21eeb5d9d925fd80a124a92ea9b688294971a956eb3475b22124259",
   "js/modules/settings.js": "29910119ea80604e10b9e1cd12390982afb3392db3558c6ec98172f9350a2dcc",
-  "js/modules/statusbar.js": "6c9f51238b88701455b57f73ac18cbd95285fc7c8102930ad6ae60ab0c92c34a",
+  "js/modules/statusbar.js": "fd1ee4347597d7be2259680cd204c3efdeb773beb6c8b7ea64e9ff2fa1bf8c52",
   "js/modules/sysbar.js": "38fa0859e77c9556274f2173994217a71b9e9072fc1cbf9d83fdddcf4f31473d",
   "js/services/apps.js": "dba919b120e3a23af8687ccda5e8ecc40a1ae90a8a0ee0666aa2b455fefa0c51",
   "js/services/demo-sim.js": "7e091eb1d8d707b75dac5561312647e8a7ddadaa554452f5ab7028a5d48c2427",
