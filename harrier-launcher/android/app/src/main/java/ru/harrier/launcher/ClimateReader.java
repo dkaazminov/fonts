@@ -44,6 +44,13 @@ public class ClimateReader extends AccessibilityService {
     private static volatile boolean running = false;
 
     private long lastScanAt;
+    private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private boolean scanPending;
+    private AccessibilityNodeInfo pendingSrc;
+
+    /* Диагностика «что видит служба»: последние события и окна. Показывается на экране климата. */
+    private static final java.util.ArrayDeque<String> diagEvents = new java.util.ArrayDeque<>();
+    private static volatile String diagWindows = "[]";
 
     private static final Pattern TEMP = Pattern.compile(
             "^\\s*(LO|HI|LOW|HIGH|\\d{2}(?:[.,]\\d)?)\\s*(?:°\\s*C?|℃|C)?\\s*$", Pattern.CASE_INSENSITIVE);
@@ -56,6 +63,26 @@ public class ClimateReader extends AccessibilityService {
     static String state() { return lastState; }
 
     static String dump() { return lastDump; }
+
+    /** Диагностика для экрана климата: события, окна, распознано ли. */
+    static String diag() {
+        try {
+            JSONObject o = new JSONObject();
+            synchronized (diagEvents) { o.put("events", new JSONArray(new ArrayList<>(diagEvents))); }
+            o.put("windows", new JSONArray(diagWindows));
+            o.put("learned", learnedPkg == null ? "" : learnedPkg);
+            o.put("running", running);
+            o.put("found", lastState != null);
+            return o.toString();
+        } catch (Exception e) { return "{}"; }
+    }
+
+    private static void addDiag(String line) {
+        synchronized (diagEvents) {
+            diagEvents.addFirst(line);
+            while (diagEvents.size() > 20) diagEvents.removeLast();
+        }
+    }
 
     /** Включена ли служба в «Спец. возможностях». */
     static boolean enabled(Context ctx) {
@@ -82,32 +109,90 @@ public class ClimateReader extends AccessibilityService {
         if (e == null) return;
         CharSequence pkg = e.getPackageName();
         if (pkg == null || getPackageName().contentEquals(pkg)) return;
-        long now = System.currentTimeMillis();
-        if (now - lastScanAt < 200) return;          // не чаще 5 раз в секунду
-        lastScanAt = now;
-        try { scan(); } catch (Exception ignored) { }
+        CharSequence cls = e.getClassName();
+        List<CharSequence> et = e.getText();
+        String evText = et == null || et.isEmpty() ? "" : TextUtils.join(" | ", et);
+        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || !evText.isEmpty()) {
+            addDiag(new java.text.SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(new java.util.Date())
+                    + " " + AccessibilityEvent.eventTypeToString(e.getEventType()).replace("TYPE_", "")
+                    + " " + pkg + (cls == null ? "" : " / " + cls.toString().replaceAll("^.*\\.", ""))
+                    + (evText.isEmpty() ? "" : " «" + (evText.length() > 120 ? evText.substring(0, 120) + "…" : evText) + "»"));
+        }
+        // текст прямо в событии: у некоторых прошивок окно климата не отдаёт дерево элементов
+        if (!evText.isEmpty()) {
+            List<Item> items = new ArrayList<>();
+            for (CharSequence c : et) {
+                if (c == null) continue;
+                for (String part : c.toString().split("[\\s|]+")) {
+                    if (part.isEmpty()) continue;
+                    Item it = new Item(); it.text = part; it.id = ""; it.cls = "event"; it.visible = true; items.add(it);
+                }
+            }
+            if (isClimate(items, pkg.toString())) { learnedPkg = pkg.toString(); publish(pkg.toString(), items); }
+        }
+        // источник события — запасной путь, если окна нет в списке окон (некликабельные всплывашки)
+        AccessibilityNodeInfo src = null;
+        try { src = e.getSource(); } catch (Exception ignored) { }
+        if (src != null) pendingSrc = src;
+        // события не теряем: если рано — сканируем чуть позже (панель часто приходит одним событием)
+        if (scanPending) return;
+        long wait = Math.max(0, 200 - (System.currentTimeMillis() - lastScanAt));
+        scanPending = true;
+        handler.postDelayed(() -> {
+            scanPending = false;
+            lastScanAt = System.currentTimeMillis();
+            AccessibilityNodeInfo s2 = pendingSrc; pendingSrc = null;
+            try { scan(s2); } catch (Exception ignored) { }
+        }, wait);
     }
 
     @Override
     public void onInterrupt() { }
 
-    /** Просматривает все окна на экране и ищет окно с панелью климата. */
-    private void scan() {
+    /** Просматривает все окна на экране (и источник события) и ищет панель климата. */
+    private void scan(AccessibilityNodeInfo src) {
+        JSONArray diagW = new JSONArray();
+        boolean done = false;
         List<AccessibilityWindowInfo> windows = getWindows();
-        if (windows == null) return;
-        for (AccessibilityWindowInfo w : windows) {
+        if (windows != null) for (AccessibilityWindowInfo w : windows) {
             AccessibilityNodeInfo root = w.getRoot();
-            if (root == null) continue;
-            CharSequence p = root.getPackageName();
+            CharSequence p = root == null ? null : root.getPackageName();
+            String title = android.os.Build.VERSION.SDK_INT >= 24 && w.getTitle() != null ? w.getTitle().toString() : "";
+            if (root == null) { diagW.put("окно тип " + w.getType() + " «" + title + "»: нет доступа к содержимому"); continue; }
             if (p == null || getPackageName().contentEquals(p)) continue;
             List<Item> items = new ArrayList<>();
             collect(root, items, 0);
-            if (isClimate(items, p.toString())) {
+            diagW.put(windowDiag("окно тип " + w.getType() + " «" + title + "» " + p, items));
+            if (!done && isClimate(items, p.toString())) {
                 learnedPkg = p.toString();
                 publish(p.toString(), items);
-                return;
+                done = true;
             }
         }
+        if (src != null) {
+            AccessibilityNodeInfo root = src;
+            for (int i = 0; i < 30; i++) { AccessibilityNodeInfo up = root.getParent(); if (up == null) break; root = up; }
+            CharSequence p = root.getPackageName();
+            if (p != null && !getPackageName().contentEquals(p)) {
+                List<Item> items = new ArrayList<>();
+                collect(root, items, 0);
+                diagW.put(windowDiag("источник события " + p, items));
+                if (!done && isClimate(items, p.toString())) { learnedPkg = p.toString(); publish(p.toString(), items); }
+            }
+        }
+        diagWindows = diagW.toString();
+    }
+
+    private static String windowDiag(String head, List<Item> items) {
+        StringBuilder b = new StringBuilder(head).append(" — элементов: ").append(items.size());
+        int n = 0;
+        for (Item it : items) {
+            if (n++ >= 30) { b.append("\n   …"); break; }
+            b.append("\n   ").append(it.text.isEmpty() ? "·" : "«" + it.text + "»")
+             .append(it.id.isEmpty() ? "" : " #" + it.id).append(" <").append(it.cls).append(">")
+             .append(it.selected || it.checked ? " [вкл]" : "").append(it.visible ? "" : " [скрыт]");
+        }
+        return b.toString();
     }
 
     private static final class Item {

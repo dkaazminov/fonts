@@ -674,3 +674,12 @@ body.live #scr-dashboard { padding: 0; }
 .ci-bars i.on { background: var(--accent); }
 .clr-zone .clr-chips { grid-template-columns: repeat(2, 7.2rem); }
 .clr-chip[data-k=recirc] svg { width: 1.5rem; height: 1.5rem; }
+
+/* диагностика климата: что видит служба Спец. возможностей */
+.clr-diag { display: none; position: absolute; inset: .6rem; z-index: 3; flex-direction: column; padding: .8rem 1rem;
+  border-radius: var(--r); background: #0b0d10; border: 1px solid rgba(255, 255, 255, .08); }
+.clr-diag.open { display: flex; }
+.clr-diag .cd-h { display: flex; align-items: center; gap: .8rem; margin-bottom: .5rem; }
+.clr-diag .cd-h span { flex: 1; color: var(--text2); font-size: .75rem; }
+.clr-diag pre { flex: 1; margin: 0; overflow: auto; white-space: pre-wrap; word-break: break-all;
+  font: .62rem/1.35 ui-monospace, monospace; color: #cfd8e3; }

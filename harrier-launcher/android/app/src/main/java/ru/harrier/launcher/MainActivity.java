@@ -342,6 +342,10 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String getClimate() { String s = ClimateReader.state(); return s == null ? "" : s; }
 
+        /** Диагностика климата: что видит служба (события и окна). */
+        @JavascriptInterface
+        public String climateDiag() { return ClimateReader.diag(); }
+
         /** Включено ли чтение климата («Спец. возможности» → Harrier: климат с CAN). */
         @JavascriptInterface
         public String climateAccess() {

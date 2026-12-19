@@ -135,12 +135,16 @@
           '</div>' +
           '<div class="clr-note" data-c="note"></div>' +
           '<div class="clr-setup" data-c="setup"></div>' +
+          '<div class="clr-diag" data-c="diag"><div class="cd-h"><b>Что видит служба</b><span>покрутите ручку температуры</span>' +
+            '<button class="btn sm" data-do="diagClose">Закрыть</button></div><pre></pre></div>' +
         '</div>';
       U.$('.cv-svg', el).innerHTML = cabinSvg(HL.store.get('steering') !== 'left');
       U.on(el, '[data-do]', function (e, b) {
         var a = b.getAttribute('data-do');
         if (a === 'access') { if (!c.openAccess()) HL.ui.toast('Не удалось открыть настройки. Откройте вручную: Настройки → Спец. возможности.', 'error'); }
         else if (a === 'update') HL.app.go('settings');
+        else if (a === 'diag') self.toggleDiag(true);
+        else if (a === 'diagClose') self.toggleDiag(false);
       });
       c.on('state', function (s) { self.render(s); });
       c.on('access', function () { self.render(c.getState()); });
@@ -188,6 +192,21 @@
       this.renderSetup(s, c.access);
     },
     renderNote: function () {},   // без служебных надписей на экране
+    /** «Что видит служба»: события и окна, которые видит ClimateReader. Обновляется раз в секунду. */
+    toggleDiag: function (on) {
+      var self = this, b = window.AndroidBridge, box = U.$('[data-c=diag]', this.el);
+      clearInterval(this._diagT); this._diagT = null;
+      box.classList.toggle('open', !!on);
+      if (!on || !b || !b.climateDiag) { if (on) box.querySelector('pre').textContent = 'Нужна версия приложения 0.9.1: Настройки → Обновления.'; return; }
+      function upd() {
+        var d = {}; try { d = JSON.parse(b.climateDiag() || '{}'); } catch (e) { /* пусто */ }
+        box.querySelector('pre').textContent =
+          'Служба: ' + (d.running ? 'работает' : 'НЕ запущена') + ' · панель климата: ' + (d.found ? 'найдена (' + d.learned + ')' : 'не найдена') +
+          '\n\nСОБЫТИЯ (новые сверху):\n' + ((d.events || []).join('\n') || '— нет —') +
+          '\n\nОКНА НА ЭКРАНЕ:\n' + ((d.windows || []).join('\n') || '— нет —');
+      }
+      upd(); this._diagT = setInterval(function () { if (HL.app.current !== 'climate') self.toggleDiag(false); else upd(); }, 1000);
+    },
     renderSetup: function (s, access) {
       var box = U.$('[data-c=setup]', this.el), html = '';
       if (access === 'unsupported') {
@@ -200,7 +219,9 @@
           '<button class="btn primary" data-do="access">Открыть настройки</button>';
       } else if (!s.ok) {
         html = '<h3>Покрутите ручку температуры</h3><p>Появится штатная панель климата, и значения перейдут сюда. ' +
-          'В настройках Canbus магнитолы всплывающее окно климата должно быть включено.</p>';
+          'В настройках Canbus магнитолы всплывающее окно климата должно быть включено.</p>' +
+          '<p class="muted">Панель появляется, а здесь пусто? Откройте «Что видит служба», покрутите ручку и сфотографируйте экран.</p>' +
+          '<button class="btn" data-do="diag">Что видит служба</button>';
       }
       box.innerHTML = html;
       box.classList.toggle('open', !!html);
