@@ -302,6 +302,7 @@
       this.render(c.getState());
     },
     show: function () { if (this.live) live.show(); },
+    openDiag: function () { if (this.live) live.toggleDiag(true); },
     drawVisual: function () { U.$('.cv-svg', this.el).innerHTML = cabinSvg(HL.store.get('steering') !== 'left'); },
     render: function (s) {
       var el = this.el;

@@ -9,7 +9,8 @@
       : st.ok ? 'Работает · только чтение' : 'Включено · ждём штатную панель климата';
     return '<div class="srow"><span class="sl">Климат с CAN-декодера<small data-clim>' + HL.util.esc(txt) + '</small></span>' +
       (a === 'off' ? '<button class="btn sm primary" data-do="climAccess">Включить</button>' : '') +
-      '<button class="btn sm" data-go="climate">Открыть</button></div>';
+      '<button class="btn sm" data-go="climate">Открыть</button>' +
+      '<button class="btn sm" data-do="climDiag">Что видит служба</button></div>';
   }
   var U = HL.util;
   var ACCENTS = [['ice', '#4cc9f0'], ['teal', '#2fd6b5'], ['amber', '#ffb547'], ['red', '#ff5d6c'], ['white', '#dfe8f1']];
@@ -154,6 +155,7 @@
       var self = this;
       if (a === 'checkUpd') HL.app.checkUpdates();
       if (a === 'climAccess') HL.app.climate.openAccess();
+      if (a === 'climDiag') { HL.app.go('climate'); setTimeout(function () { HL.modules.climate.openDiag(); }, 60); }
       if (a === 'installUpd' && window.AndroidBridge.installUpdate) { window.AndroidBridge.installUpdate(); HL.ui.toast('Загрузка новой версии…', 'info'); }
       if (a === 'pick') HL.modules.launcher.openPicker(b.getAttribute('data-kind'), function () { self.render(); });
       if (a === 'instAutokit') HL.installer.installAutoKit();

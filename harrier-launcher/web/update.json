@@ -1,5 +1,5 @@
 {
- "id": "913c8cff2fc0",
+ "id": "39f51f8aaf03",
  "apk": {
   "versionCode": 12,
   "versionName": "0.9.3",
@@ -30,14 +30,14 @@
   "js/core/store.js": "c198121ad53d9d23d2a3038bddae08188c22cfd9816552c3c81e41fb64634a6e",
   "js/core/util.js": "43133aff6cb3cea9d8de2e7574e0fb1a5593b08fb82631d88a42df3c0c1f1ecf",
   "js/modules/climate-island.js": "8017bcc505c95e700cd8abd1caff90422b1a4c7e26f6acd4f8af4eac2dca5551",
-  "js/modules/climate.js": "b2460c156643f3733c1661eb112c7c3c3a726b7ea4223943aad2aeec3c239b5b",
+  "js/modules/climate.js": "b7e74aa7a5de655fdd796f692784a2a4513e9abfd9169fc1e7ae4fdd68abcc20",
   "js/modules/dashboard.js": "735e357c1c517595e08447ffcc320d1b514b3c31826284ccb76ed09594f628f2",
   "js/modules/demo-panel.js": "64b128ebd5d56e36b80c117ee7eb2470f5aa66bfb3a88cf68fb83cb4f8d9e720",
   "js/modules/diagnostics.js": "fd11625dc743cd4bac18d3d597eed7e7065b7b563301f338f1a043b85502cba1",
   "js/modules/dvr.js": "b1be0a8803976010c01fa29b9a8d93f2f545752f9ef0111f4b2201e7f04c2584",
   "js/modules/launcher.js": "e8d56f66901d835edba6cdf705a536893a3af6c299ae40cc2c24ac7958076cee",
   "js/modules/monitor.js": "f51b3c62b21eeb5d9d925fd80a124a92ea9b688294971a956eb3475b22124259",
-  "js/modules/settings.js": "f93821bf92b06707b514ab43f39e6a96844c6bc0a47a60c6b09a072f239e71b1",
+  "js/modules/settings.js": "d7f62dd1e04a4723acfe992692b6315ec51f7e3420031d18481cf41f58d6b0aa",
   "js/modules/statusbar.js": "40f51e7df9f5935009ec776e53dfd5dcf57041b332d57c00e7230153974bb524",
   "js/modules/sysbar.js": "68bb7814f1fd172a0bd968a8114d5c07a4372920d860afdb45eb585e35f36b54",
   "js/services/apps.js": "d7e91353c19447cf13fb386019e571273ceffaa540bd88f24a3910862a167b17",
