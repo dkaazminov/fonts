@@ -14,10 +14,24 @@ android {
         versionName '0.2.0'
     }
 
+    // Ключ для установки на свою магнитолу (sideload). Он НЕ секретный и лежит в репозитории
+    // намеренно: так каждая новая сборка ставится поверх старой и настройки сохраняются.
+    // Для публикации в магазине приложений замените его своим приватным ключом.
+    signingConfigs {
+        sideload {
+            storeFile rootProject.file('harrier-sideload.jks')
+            storePassword 'harrier-sideload'
+            keyAlias 'harrier'
+            keyPassword 'harrier-sideload'
+        }
+    }
     buildTypes {
         release {
             minifyEnabled false
-            // Для установки на магнитолу достаточно debug-сборки или подписи своим ключом.
+            signingConfig signingConfigs.sideload
+        }
+        debug {
+            signingConfig signingConfigs.sideload
         }
     }
     compileOptions {

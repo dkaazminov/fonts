@@ -5,3 +5,4 @@ android/app/build/
 android/app/src/main/assets/web/
 android/local.properties
 *.apk
+!dist/*.apk

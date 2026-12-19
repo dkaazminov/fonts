@@ -133,21 +133,38 @@ tests/smoke.cjs              Playwright-тесты
 
 ---
 
-## Сборка APK
+## APK для магнитолы
 
-Нужны Android Studio (или Android SDK + JDK 17). В этой среде SDK нет, поэтому сборка не проверялась.
+Готовый файл: **`dist/HarrierLauncher-0.2.0.apk`** (≈0,7 МБ, Android 7+, без разрешений).
+
+### Установка на магнитолу
+
+1. Скопируйте APK на флешку, вставьте в магнитолу и откройте файловым менеджером
+   (или скачайте файл прямо на магнитолу).
+2. Разрешите установку из неизвестных источников, если система спросит.
+3. После установки нажмите кнопку «Домой» — магнитола спросит, какой лаунчер использовать:
+   выберите **Harrier Launcher** → «Всегда». Вернуть штатный — в Настройки → Приложения →
+   Приложения по умолчанию → Главный экран.
+
+Приложение в DEMO MODE: **все показатели на экране виртуальные** и помечены DEMO.
+Если на магнитоле что-то выглядит не так (старый WebView), пришлите фото экрана.
+
+### Пересборка
+
+Нужны JDK 17+ и Android SDK (platform 34, build-tools 34).
 
 ```bash
 cd android
-gradle wrapper            # один раз, если нет gradlew (или откройте папку в Android Studio)
-./gradlew assembleDebug   # задача copyWeb сама копирует ../web в assets
-# APK: android/app/build/outputs/apk/debug/app-debug.apk
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+echo "sdk.dir=/путь/к/android-sdk" > local.properties
+./gradlew assembleRelease          # задача copyWeb сама копирует ../web в assets
+cp app/build/outputs/apk/release/app-release.apk ../dist/HarrierLauncher-<версия>.apk
 ```
 
+* APK подписан ключом `android/harrier-sideload.jks` (пароль `harrier-sideload`). Ключ **не секретный**
+  и лежит в репозитории намеренно: новые сборки ставятся поверх старых, настройки сохраняются.
+  Для публикации в магазине приложений замените его своим.
 * Страница грузится через `WebViewAssetLoader` (`https://appassets.androidplatform.net/…`) — локально, без сети.
-* Активити объявлена как `HOME` — после установки магнитолу можно сделать «домашним экраном».
-* Кнопка «Назад» системы передаётся в веб-часть (`HL.app.onBack()`).
+* Активити объявлена как `HOME`, системная кнопка «Назад» передаётся в веб-часть (`HL.app.onBack()`).
 * `AndroidBridge`: `launchApp(kind, pkg)`, `saveText(name, text)` (в «Загрузки», Android 10+),
   `getPlatformInfo()`, `keepScreenOn(on)`. Пакеты музыки/навигации задаются в настройках.
 
